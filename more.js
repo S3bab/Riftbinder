@@ -65,11 +65,47 @@ function newList(cb) {
     if (e.target.closest('[data-ok]')) { const n = $('#nlN', sh.body).value.trim(); if (!n) return; const l = { id: uid(), name: n, color: col, cards: {} }; S.lists.push(l); save(); sheets.close(); cb && cb(l.id); }
   };
 }
+/* Collezionatore e Da vendere: raccoglitori automatici calcolati dalla collezione (sellMap in core.js) */
+function autoBinder(kind) {
+  const q = kind === 'sell' ? sellOf : keepOf;
+  const ks = Object.keys(S.col).filter(k => BY[k] && owned(k)).filter(k => { const x = q(k); return x.n + x.f > 0; });
+  const n = ks.reduce((a, k) => { const x = q(k); return a + x.n + x.f; }, 0);
+  const val = ks.reduce((a, k) => { const x = q(k); return a + x.n * unitPrice(k, false) + x.f * unitPrice(k, true); }, 0);
+  return { ks, n, val, q };
+}
+const autoBinderHTML = () => [['keep', 'Collezionatore', '#b8893a'], ['sell', 'Da vendere', '#2f9e8f']].map(([kind, name, col]) => {
+  const b = autoBinder(kind);
+  return `<button class="binder" data-auto="${kind}" style="--bc:${col}"><b>${name}</b><span class="num">${int(b.n)} carte · ${money(b.val)}</span></button>`;
+}).join('');
+function openAuto(kind) {
+  nav.push((el, pg) => {
+    const b = autoBinder(kind), L = keepLimits();
+    const rule = `Tieni ${L.def} copie per nome, ${L.Legend} per Leggende e Battlefield, ${L.Token} per i token, ${L.Rune} per le rune.`;
+    el.innerHTML = navBar('') + `<h1 class="ptitle" style="color:${kind === 'sell' ? 'var(--teal)' : 'var(--gold2)'}">${kind === 'sell' ? 'Da vendere' : 'Collezionatore'}</h1>
+      <p class="psub">${int(b.n)} carte · ${money(b.val)}</p>
+      <p class="dim" style="font-size:13px;margin:-6px 0 14px">${rule} ${kind === 'sell' ? 'Vanno qui le copie in più: prima le foil, poi le più costose. Per cambiarle apri la carta e usa “Da vendere”.' : 'Le copie in più finiscono in “Da vendere”.'}</p>
+      ${kind === 'sell' && b.n ? '<button class="btn w" data-csv style="margin-bottom:14px">Esporta elenco (CSV)</button>' : ''}
+      <div id="aGrid"></div>`;
+    const list = b.ks.map(k => BY[k]).sort(kind === 'sell' ? ((x, y) => valOf(y.k) - valOf(x.k)) : ((x, y) => x.ix - y.ix));
+    mountGrid($('#aGrid', el), list, { plain: true, empty: kind === 'sell' ? 'Nessuna copia in più. Quando superi il limite, le copie compaiono qui.' : 'La collezione è vuota.' });
+    const badges = () => $$('#aGrid .tile', el).forEach(t => { const x = b.q(t.dataset.k), im = t.querySelector('.im'); if (!im || im.querySelector('.q')) return; im.insertAdjacentHTML('beforeend', `<span class="q${x.f && !x.n ? ' fo' : ''}">${x.n + x.f}</span>`); });
+    badges();
+    if (!pg.sub) { pg.sub = true; pg.off.push(bus.on('col', () => setTimeout(() => pg.render(), 0))); }
+    el.onclick = e => {
+      if (e.target.closest('[data-csv]')) {
+        const rows = [['Nome', 'Set', 'Codice', 'Versione', 'Normali', 'Foil', 'Prezzo normale EUR', 'Prezzo foil EUR']];
+        list.forEach(c => { const x = b.q(c.k); rows.push([c.n, SETBY[c.s].name, codeOf(c), VAR_IT[c.v] || c.v, x.n, x.f, unitPrice(c.k, false).toFixed(2), unitPrice(c.k, true).toFixed(2)]); });
+        const csv = rows.map(r => r.map(v => /[",;\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(';')).join('\n');
+        shareOrDownload(`riftbinder-da-vendere-${todayStr()}.csv`, '\ufeff' + csv, 'text/csv');
+      }
+    };
+  });
+}
 function openLists() {
   nav.push((el, pg) => {
     el.innerHTML = navBar('Raccoglitori') + `<p class="psub">Organizza le carte come nei tuoi raccoglitori veri, per mazzo o per scambi.</p>
-      <div class="binders">${S.lists.map(l => { const n = Object.values(l.cards).reduce((a, b) => a + b, 0); return `<button class="binder" data-list="${esc(l.id)}" style="--bc:${esc(l.color)}"><b>${esc(l.name)}</b><span class="num">${int(n)} carte</span></button>`; }).join('')}<button class="binder add" data-new>+ Nuovo raccoglitore</button></div>`;
-    el.onclick = e => { const b = e.target.closest('[data-list]'); if (b) openList(b.dataset.list); if (e.target.closest('[data-new]')) newList(() => pg.render()); };
+      <div class="binders">${autoBinderHTML()}${S.lists.map(l => { const n = Object.values(l.cards).reduce((a, b) => a + b, 0); return `<button class="binder" data-list="${esc(l.id)}" style="--bc:${esc(l.color)}"><b>${esc(l.name)}</b><span class="num">${int(n)} carte</span></button>`; }).join('')}<button class="binder add" data-new>+ Nuovo raccoglitore</button></div>`;
+    el.onclick = e => { const a = e.target.closest('[data-auto]'); if (a) { openAuto(a.dataset.auto); return; } const b = e.target.closest('[data-list]'); if (b) openList(b.dataset.list); if (e.target.closest('[data-new]')) newList(() => pg.render()); };
   });
 }
 function openList(id) {
@@ -345,8 +381,11 @@ function openSettings() {
    <div class="fgroup"><h3>Mercato di riferimento</h3>${seg('src', [['cm', 'Cardmarket'], ['tcg', 'TCGplayer']])}</div>
    <div class="fgroup"><h3>Prezzo da mostrare</h3>${seg('kind', [['market', 'Mercato / trend'], ['low', 'Minimo in vendita']])}</div>
    <div class="fgroup"><h3>Carte per riga</h3>${seg('cols', [[2, '2'], [3, '3'], [4, '4'], [5, '5']])}</div>
+   <div class="fgroup"><h3>Collezionatore: copie da tenere per nome</h3><div class="own">${Object.keys(KEEP_DEF).map(t => `<div class="orow"><div><b>${KEEP_IT[t]}</b></div><span class="step"><button data-keep="${t}" data-d="-1" aria-label="Meno">−</button><output>${keepLimits()[t]}</output><button data-keep="${t}" data-d="1" aria-label="Più">+</button></span></div>`).join('')}</div><p class="mut" style="font-size:13px">Le copie oltre il limite vanno nel raccoglitore “Da vendere”.</p></div>
    <p class="mut" style="font-size:13px">Se una carta non ha il prezzo sul mercato scelto, Riftbinder usa l'altro, convertito al cambio del giorno (1 $ = ${(PR.usdEur || 0.92).toLocaleString('it-IT', { maximumFractionDigits: 3 })} €).</p>`, { title: 'Impostazioni', onClose: () => nav.refresh() });
   sh.body.onclick = e => {
+    const kp = e.target.closest('[data-keep]');
+    if (kp) { const t = kp.dataset.keep, v = Math.min(99, Math.max(0, keepLimits()[t] + +kp.dataset.d)); st.keep = { ...(st.keep || {}), [t]: v }; SELL = null; save(); kp.parentNode.querySelector('output').textContent = v; return; }
     const b = e.target.closest('[data-key] [data-v]'); if (!b) return;
     const key = b.closest('[data-key]').dataset.key; st[key] = key === 'cols' ? +b.dataset.v : b.dataset.v; save();
     $$('[data-v]', b.parentNode).forEach(x => x.setAttribute('aria-pressed', x === b));

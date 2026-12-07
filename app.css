@@ -176,6 +176,8 @@ label.l{display:grid;gap:6px;font-weight:600;font-size:14px;color:var(--mut)}
 .own{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
 .own .orow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}
 .own .orow:last-child{border-bottom:0}
+.own .mini{min-height:44px;padding:0 14px;border-radius:12px;background:var(--pan2);color:var(--gold2);font-weight:700;font-size:14px}
+.step button:disabled{opacity:.3}
 .own .orow b{font-size:16px}
 .own .orow small{display:block;color:var(--mut);font-weight:500;font-size:13px}
 .qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}

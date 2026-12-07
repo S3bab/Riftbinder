@@ -42,7 +42,7 @@ VIEWS.home = () => {
    ${up.length || dn.length ? `<div class="sec"><h2>Movimenti 7 giorni</h2></div><div class="seg" id="mvSeg" style="margin-bottom:10px"><button data-mv="up" aria-pressed="true">In salita</button><button data-mv="dn" aria-pressed="false">In discesa</button></div><div class="list" id="mvList">${up.map(moverRow).join('') || '<div class="li mut">Nessuna carta in salita</div>'}</div>` : ''}
 
    <div class="sec"><h2>Raccoglitori</h2><button data-go="lists">Gestisci</button></div>
-   <div class="binders">${S.lists.slice(0, 5).map(l => { const n = Object.values(l.cards).reduce((a, b) => a + b, 0); return `<button class="binder" data-list="${esc(l.id)}" style="--bc:${esc(l.color)}"><b>${esc(l.name)}</b><span class="num">${int(n)} carte · ${money(Object.keys(l.cards).reduce((a, k) => a + l.cards[k] * unitPrice(k, false), 0))}</span></button>`; }).join('')}<button class="binder add" data-go="newlist">+ Nuovo raccoglitore</button></div>
+   <div class="binders">${autoBinderHTML()}${S.lists.slice(0, 5).map(l => { const n = Object.values(l.cards).reduce((a, b) => a + b, 0); return `<button class="binder" data-list="${esc(l.id)}" style="--bc:${esc(l.color)}"><b>${esc(l.name)}</b><span class="num">${int(n)} carte · ${money(Object.keys(l.cards).reduce((a, k) => a + l.cards[k] * unitPrice(k, false), 0))}</span></button>`; }).join('')}<button class="binder add" data-go="newlist">+ Nuovo raccoglitore</button></div>
    <p class="dim" style="font-size:13px;margin-top:22px">${CAT.updated ? `Catalogo ${int(CARDS.length)} carte, aggiornato ${fmtDate(CAT.updated)}` : ''}${PR.updated ? ` · prezzi del ${fmtDate(PR.updated)}` : ''}</p>`;
 
   const fig = $('#hFig', v);
@@ -54,6 +54,7 @@ VIEWS.home = () => {
     const s = t.closest('[data-set]'); if (s) { openSet(s.dataset.set); return; }
     const op = t.closest('[data-open]'); if (op) { openCard(op.dataset.open, { list: [] }); return; }
     const mv = t.closest('[data-mv]'); if (mv) { $$('#mvSeg button', v).forEach(x => x.setAttribute('aria-pressed', x === mv)); $('#mvList', v).innerHTML = (mv.dataset.mv === 'up' ? up : dn).map(moverRow).join('') || '<div class="li mut">Nessuna carta</div>'; return; }
+    const ab = t.closest('[data-auto]'); if (ab) { openAuto(ab.dataset.auto); return; }
     const l = t.closest('[data-list]'); if (l) { openList(l.dataset.list); return; }
     const go = t.closest('[data-go]'); if (!go) return;
     const g = go.dataset.go;

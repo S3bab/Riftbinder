@@ -104,7 +104,7 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 ## Stato salvato sul dispositivo
 
 - `localStorage['riftbinder.v1']` contiene `S = {col, decks, lists, alerts, sealed, vhist, scans, settings}`.
-  - `col[k] = {n, f, c, l, p, pf, w, wq, note}`: copie normali e foil, condizione, lingua, prezzi manuali, wishlist e copie volute, note.
+  - `col[k] = {n, f, c, l, p, pf, w, wq, note, sn, sf}`: copie normali e foil, condizione, lingua, prezzi manuali, wishlist e copie volute, note; `sn`/`sf` = copie normali/foil da vendere scelte a mano (assenti = automatico).
   - Mazzi: `{id, name, legend, champ, main:{}, side:{}, bf:[], runes:{}}`.
 - Altre chiavi: `riftbinder.cards` (catalogo di riserva), `riftbinder.scan` (sessione dello scanner), `riftbinder.match` (contapunti).
 - La versione precedente dell'app (un artifact su Claude) usava la stessa chiave e lo stesso formato `col`; i mazzi erano `{cards:{}}` e `fixDeck()` li converte. **Non rompere la compatibilità dei backup.**
@@ -132,6 +132,8 @@ Verifica queste regole sulle regole ufficiali aggiornate prima di cambiarle.
 
 - **Doppio tocco sulla tessera = +1 copia normale** (in `mountGrid`, `cards.js`): "+1" animato e vibrazione; il tocco singolo apre la scheda dopo 250 ms. Vale in tutte le griglie; nella scelta carte del mazzo aggiunge al mazzo. Disattivato nel profilo pubblico (`noDbl`). `touch-action: manipulation` sulle tessere.
 - L'utente non ha una collezione da importare dalla vecchia app.
+- **Scheda carta**: copie Normale e Foil con − e + in cima, sopra l'immagine.
+- **Collezionatore e Da vendere** (raccoglitori automatici, `sellMap()` in `core.js`, pagine in `more.js`): per ogni nome (tutte le versioni e i set, normali + foil insieme) si tengono 4 copie, 2 per Leggende e Battlefield, 10 per i token, 12 per le rune (modificabili in Impostazioni, `settings.keep`). Le copie in più vanno "Da vendere": prima le foil, poi le più costose. Nella scheda carta la riga "Da vendere" permette di correggerle a mano; "Automatico" torna al calcolo. "Da vendere" si esporta in CSV.
 
 ## Cose da fare, in ordine
 

@@ -92,6 +92,39 @@ const bus = {
   emit(e, a) { (this.h[e] || []).slice().forEach(f => { try { f(a); } catch (err) { console.error(err); } }); }
 };
 
+/* ---------- Collezionatore e Da vendere (automatici) ----------
+   Per ogni nome (tutte le versioni e i set, normali + foil) si tengono le prime N copie; le altre vanno "da vendere":
+   prima le foil, poi le più costose. col[k].sn / col[k].sf = copie normali / foil da vendere scelte a mano. */
+const KEEP_DEF = { def: 4, Legend: 2, Battlefield: 2, Token: 10, Rune: 12 };
+const KEEP_IT = { def: 'Carte', Legend: 'Leggende', Battlefield: 'Battlefield', Token: 'Token', Rune: 'Rune' };
+const keepKind = c => c.t === 'Legend' ? 'Legend' : c.t === 'Battlefield' ? 'Battlefield' : (c.v === 'token' || c.st === 'Token') ? 'Token' : c.t === 'Rune' ? 'Rune' : 'def';
+const keepLimits = () => ({ ...KEEP_DEF, ...((S.settings && S.settings.keep) || {}) });
+let SELL = null;
+bus.on('col', () => { SELL = null; });
+function sellMap() {
+  if (SELL) return SELL;
+  const L = keepLimits(), groups = {}, out = {};
+  for (const k in S.col) { const c = BY[k]; if (!c || !owned(k)) continue; const g = keepKind(c) + '|' + c.nn; (groups[g] = groups[g] || []).push(c); }
+  for (const g in groups) {
+    let total = 0, manual = 0; const free = [];
+    groups[g].forEach(c => {
+      const r = S.col[c.k]; out[c.k] = { n: 0, f: 0 };
+      [['n', 'sn', false], ['f', 'sf', true]].forEach(([q, m, foil]) => {
+        const have = r[q] || 0; total += have; if (!have) return;
+        if (r[m] != null) { const v = Math.min(have, Math.max(0, r[m])); out[c.k][q] = v; manual += v; }
+        else free.push({ k: c.k, q, have, foil, price: unitPrice(c.k, foil) });
+      });
+    });
+    let need = Math.max(0, total - L[keepKind(groups[g][0])] - manual);
+    free.sort((a, b) => (b.foil - a.foil) || (b.price - a.price));
+    for (const x of free) { if (need <= 0) break; const t = Math.min(need, x.have); out[x.k][x.q] += t; need -= t; }
+  }
+  return (SELL = out);
+}
+const sellOf = k => sellMap()[k] || { n: 0, f: 0 };
+const keepOf = k => { const r = S.col[k] || {}, s = sellOf(k); return { n: (r.n || 0) - s.n, f: (r.f || 0) - s.f }; };
+const isManualSell = k => { const r = S.col[k]; return !!r && (r.sn != null || r.sf != null); };
+
 /* ---------- catalogo ---------- */
 let CARDS = [], BY = {}, SETS = [], SETBY = {}, BYTP = {}, CAT = { updated: '', from: '' };
 /* keyOf, baseName e la conversione delle carte sono in catalog.js (RBCAT), condiviso con update.mjs */

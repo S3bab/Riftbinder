@@ -182,6 +182,14 @@ function openSet(id) {
 }
 
 /* ---------- scheda carta ---------- */
+/* righe "Da vendere" nella scheda: quante copie di questa versione vanno vendute, modificabili a mano */
+function sellRows(k, r) {
+  if (!owned(k)) return '';
+  const s = sellOf(k), kp = keepOf(k), man = isManualSell(k), c = BY[k];
+  const head = `<div class="orow"><div><b>Da vendere</b><small>${man ? 'scelto a mano' : `automatico · ne tieni ${keepLimits()[keepKind(c)]} per nome`} · nel Collezionatore ${kp.n + kp.f}</small></div>${man ? '<button class="mini" data-sauto>Automatico</button>' : ''}</div>`;
+  return head + [['n', 'Normale', r.n || 0, s.n], ['f', 'Foil', r.f || 0, s.f]].filter(x => x[2]).map(([q, lab, have, v]) =>
+    `<div class="orow"><div><b>${lab} da vendere</b><small>${v} su ${have}</small></div><span class="step"><button data-sq="${q}" data-d="-1" aria-label="Una ${lab.toLowerCase()} in meno da vendere"${v ? '' : ' disabled'}>−</button><output>${v}</output><button data-sq="${q}" data-d="1" aria-label="Una ${lab.toLowerCase()} in più da vendere"${v < have ? '' : ' disabled'}>+</button></span></div>`).join('');
+}
 let HIST = {};
 async function loadHist(set) {
   if (HIST[set]) return HIST[set];
@@ -217,10 +225,11 @@ function openCard(k, ctx = {}) {
       <div class="fig" id="cdFig"></div>
       <div class="seg" style="margin-top:8px">${[7, 30, 90, 180].map(d => `<button data-rg="${d}" aria-pressed="${range === d}">${d}g</button>`).join('')}</div>
      </div>
-     ${vers.length > 1 ? `<div class="sec" style="margin-top:6px"><h2 style="font-size:17px">Versioni (${vers.length})</h2></div><div class="vers">${vers.map(x => `<button data-ver="${esc(x.k)}" aria-current="${x.k === k}"><div class="im">${imgTag(x, 200)}</div>${esc(VAR_IT[x.v] || 'Base')}<br><span class="num">${esc(x.s)} ${x.no}</span>${marketOf(x.k) ? `<br><b class="num" style="color:var(--ink)">${money(marketOf(x.k))}</b>` : ''}</button>`).join('')}</div>` : ''}
+     ${vers.length > 1 ? `<div class="sec" style="margin-top:6px"><h2 style="font-size:17px">Versioni (${vers.length})</h2></div><div class="vers">${vers.map(x => `<button data-ver="${esc(x.k)}" aria-current="${x.k === k}"><div class="im">${imgTag(x, 200)}</div>${esc(VAR_IT[x.v] || 'Base')}<br><span class="num">${esc(codeOf(x))}</span>${marketOf(x.k) ? `<br><b class="num" style="color:var(--ink)">${money(marketOf(x.k))}</b>` : ''}</button>`).join('')}</div>` : ''}
      ${deck ? `<div class="own" style="margin-top:12px"><div class="orow"><div><b>Nel mazzo</b><small>${esc(deck.name)}</small></div><span class="step"><button data-dq="-1">−</button><output>${deckQty(deck, k)}</output><button data-dq="1">+</button></span></div></div>` : ''}
      <div class="sec" style="margin-top:14px"><h2 style="font-size:17px">Nella collezione</h2><span class="mut num">${owned(k) ? `${pl(owned(k), 'copia', 'copie')} · ${money(valOf(k))}` : 'nessuna copia'}</span></div>
      <div class="own">
+      ${sellRows(k, r)}
       <div class="orow"><div class="row2" style="width:100%;padding:8px 0">
        <label class="l">Condizione<select class="f" data-sel="c">${CONDS.map(x => `<option ${x === (r.c || 'NM') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
        <label class="l">Lingua<select class="f" data-sel="l">${LANGS.map(x => `<option ${x === (r.l || 'EN') ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div></div>
@@ -258,6 +267,8 @@ function openCard(k, ctx = {}) {
   sh.body.addEventListener('click', async e => {
     const t = e.target;
     const q = t.closest('[data-q]'); if (q) { const r = rec(k); r[q.dataset.q] = Math.max(0, (r[q.dataset.q] || 0) + +q.dataset.d); setRec(k, r); return; }
+    const sq = t.closest('[data-sq]'); if (sq) { const r = rec(k), f = sq.dataset.sq, cur = sellOf(k)[f]; r[f === 'n' ? 'sn' : 'sf'] = Math.min(r[f] || 0, Math.max(0, cur + +sq.dataset.d)); setRec(k, r); return; }
+    if (t.closest('[data-sauto]')) { const r = rec(k); delete r.sn; delete r.sf; setRec(k, r); toast('Da vendere: di nuovo automatico'); return; }
     const fin = t.closest('[data-fin]'); if (fin) { foilView = fin.dataset.fin === '1'; draw(); return; }
     const rg = t.closest('[data-rg]'); if (rg) { range = +rg.dataset.rg; $$('[data-rg]', sh.body).forEach(x => x.setAttribute('aria-pressed', x === rg)); drawHist(); return; }
     const ver = t.closest('[data-ver]'); if (ver) { k = ver.dataset.ver; draw(); sh.el.scrollTop = 0; return; }
