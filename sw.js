@@ -1,5 +1,5 @@
 /* Riftbinder — service worker: l'app si apre anche offline, immagini e dati restano in memoria */
-const V = 'rb-v2';
+const V = 'rb-v3';
 const SHELL = ['./', 'index.html', 'app.css', 'core.js', 'cards.js', 'home.js', 'decks.js', 'scan.js', 'more.js', 'main.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const IMG = 'rb-img', LIB = 'rb-lib', MAX_IMG = 3000;
 

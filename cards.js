@@ -204,6 +204,7 @@ function openCard(k, ctx = {}) {
     const stats = [c.e != null ? `Costo ${c.e}` : '', c.m != null ? `Potenza ${c.m}` : '', c.p != null ? `Forza ${c.p}` : ''].filter(Boolean).join(' · ');
     sh.body.innerHTML = `
      <div class="sh-h" style="margin-bottom:0"><span class="mut num" style="font-size:14px">${esc(c.k)}</span><button class="x" data-close aria-label="Chiudi">${ICON.x}</button></div>
+     <div class="cd-qty">${[['n', 'Normale', r.n || 0], ['f', 'Foil', r.f || 0]].map(([q, lab, v]) => `<div class="${v ? 'on' : ''}"><span>${lab}</span><span class="step"><button data-q="${q}" data-d="-1" aria-label="Togli ${lab.toLowerCase()}"${v ? '' : ' disabled'}>−</button><output>${v}</output><button data-q="${q}" data-d="1" aria-label="Aggiungi ${lab.toLowerCase()}">+</button></span></div>`).join('')}</div>
      <button class="cd-img${c.o === 'landscape' ? ' land' : ''}${foilView ? ' foil' : ''}" data-zoom aria-label="Ingrandisci">${imgUrl(c) ? `<img src="${esc(imgUrl(c, 744))}" alt="${esc(c.bn)}" referrerpolicy="no-referrer">` : `<span class="ph" style="position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(160deg,${SETBY[c.s].c},#0c1222);color:#fff;font-weight:700;padding:16px;text-align:center">${esc(c.bn)}</span>`}</button>
      <h2 class="cd-name">${esc(c.bn)}</h2>
      <p class="cd-sub">${domDots(c.d)} ${esc(type)}${c.r ? ' · ' + esc(c.r) : ''} · ${esc(SETBY[c.s].name)} #${c.no}${VAR_IT[c.v] && c.v !== 'base' ? ' · ' + VAR_IT[c.v] : ''}</p>
@@ -218,10 +219,8 @@ function openCard(k, ctx = {}) {
      </div>
      ${vers.length > 1 ? `<div class="sec" style="margin-top:6px"><h2 style="font-size:17px">Versioni (${vers.length})</h2></div><div class="vers">${vers.map(x => `<button data-ver="${esc(x.k)}" aria-current="${x.k === k}"><div class="im">${imgTag(x, 200)}</div>${esc(VAR_IT[x.v] || 'Base')}<br><span class="num">${esc(x.s)} ${x.no}</span>${marketOf(x.k) ? `<br><b class="num" style="color:var(--ink)">${money(marketOf(x.k))}</b>` : ''}</button>`).join('')}</div>` : ''}
      ${deck ? `<div class="own" style="margin-top:12px"><div class="orow"><div><b>Nel mazzo</b><small>${esc(deck.name)}</small></div><span class="step"><button data-dq="-1">−</button><output>${deckQty(deck, k)}</output><button data-dq="1">+</button></span></div></div>` : ''}
-     <div class="sec" style="margin-top:14px"><h2 style="font-size:17px">Nella collezione</h2><span class="mut num">${money(valOf(k))}</span></div>
+     <div class="sec" style="margin-top:14px"><h2 style="font-size:17px">Nella collezione</h2><span class="mut num">${owned(k) ? `${pl(owned(k), 'copia', 'copie')} · ${money(valOf(k))}` : 'nessuna copia'}</span></div>
      <div class="own">
-      <div class="orow"><div><b>Normale</b><small>${money(unitPrice(k, false))} cad.</small></div><span class="step"><button data-q="n" data-d="-1" aria-label="Togli normale">−</button><output>${r.n || 0}</output><button data-q="n" data-d="1" aria-label="Aggiungi normale">+</button></span></div>
-      <div class="orow"><div><b>Foil</b><small>${money(unitPrice(k, true))} cad.</small></div><span class="step"><button data-q="f" data-d="-1" aria-label="Togli foil">−</button><output>${r.f || 0}</output><button data-q="f" data-d="1" aria-label="Aggiungi foil">+</button></span></div>
       <div class="orow"><div class="row2" style="width:100%;padding:8px 0">
        <label class="l">Condizione<select class="f" data-sel="c">${CONDS.map(x => `<option ${x === (r.c || 'NM') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
        <label class="l">Lingua<select class="f" data-sel="l">${LANGS.map(x => `<option ${x === (r.l || 'EN') ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div></div>

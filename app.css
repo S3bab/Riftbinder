@@ -145,7 +145,13 @@ label.l{display:grid;gap:6px;font-weight:600;font-size:14px;color:var(--mut)}
 .wrap{display:flex;flex-wrap:wrap;gap:8px}
 
 /* scheda carta */
-.cd-img{position:relative;width:min(300px,72vw);margin:4px auto 14px;aspect-ratio:744/1039;border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 1px rgba(216,178,90,.25)}
+.cd-qty{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.cd-qty>div{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:6px 4px 8px}
+.cd-qty>div.on{border-color:rgba(216,178,90,.55)}
+.cd-qty>div>span:first-child{font-size:13px;font-weight:600;color:var(--mut)}
+.cd-qty .step button{width:44px;height:44px}
+.cd-qty .step button:disabled{opacity:.3}
+.cd-img{display:block;position:relative;width:min(300px,72vw);margin:4px auto 14px;aspect-ratio:744/1039;border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 1px rgba(216,178,90,.25)}
 .cd-img.land{width:min(420px,92vw);aspect-ratio:1039/744}
 .cd-img img{width:100%;height:100%;object-fit:cover;display:block}
 .cd-img.foil::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,rgba(126,232,250,.35) 35%,rgba(238,192,198,.35) 45%,rgba(247,227,161,.35) 55%,transparent 70%);background-size:250% 250%;mix-blend-mode:color-dodge;animation:holo 3.5s linear infinite}
