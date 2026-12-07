@@ -255,7 +255,7 @@ async function showPublic(p) {
       <p class="psub">${int(ks.reduce((a, k) => a + own[k], 0))} copie · ${int(ks.length)} carte diverse · ${money(val)}</p>
       <div class="setrows">${SETS.slice().reverse().map(s => { const base = CARDS.filter(c => c.s === s.id && c.v === 'base'), h = base.filter(c => own[c.k]).length, pc = base.length ? h / base.length * 100 : 0; return `<div class="setrow" style="--sc:${s.c}"><span class="sbadge">${esc(s.id)}</span><span><h3>${esc(s.name)}</h3><span class="sm">${h}/${base.length}</span><span class="meter"><i style="width:${pc}%"></i></span></span><span class="pc">${Math.floor(pc)}%</span></div>`; }).join('')}</div>
       <div class="sec"><h2>Carte</h2></div><div id="pbG"></div>`;
-    mountGrid($('#pbG', el), ks.map(k => BY[k]).sort((a, b) => marketOf(b.k) - marketOf(a.k)), { plain: true, onTap: k => openCard(k) });
+    mountGrid($('#pbG', el), ks.map(k => BY[k]).sort((a, b) => marketOf(b.k) - marketOf(a.k)), { plain: true, noDbl: true, onTap: k => openCard(k) });
     $$('.tile', el).forEach(t => { const b = t.querySelector('.q'); const q = own[t.dataset.k]; if (b) b.textContent = q; else t.querySelector('.im').insertAdjacentHTML('beforeend', `<span class="q">${q}</span>`); });
   });
 }

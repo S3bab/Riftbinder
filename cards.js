@@ -66,17 +66,32 @@ function mountGrid(box, list, o = {}) {
   more();
   if (shown < list.length) { io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: '900px' }); io.observe(sent); }
   if (!list.length) grid.outerHTML = `<div class="empty"><b>Nessuna carta</b>${o.empty || 'Cambia la ricerca o i filtri.'}</div>`;
+  /* + e − sotto la tessera, e doppio tocco = +1: restituisce di quanto è cambiata la quantità */
+  const step = (k, d) => {
+    const qty = () => o.deck ? deckQty(o.deck, k) : owned(k), was = qty();
+    if (o.onStep) o.onStep(k, d); else if (o.deck) deckAdd(o.deck, k, d); else addCopies(k, d, false);
+    const t = box.querySelector(`.tile[data-k="${CSS.escape(k)}"]`);
+    if (t && BY[k]) t.outerHTML = tileHTML(BY[k], o);
+    return qty() - was;
+  };
+  const plusOne = k => {
+    if (step(k, 1) <= 0) return;
+    const im = box.querySelector(`.tile[data-k="${CSS.escape(k)}"] .im`);
+    if (im) { const b = document.createElement('span'); b.className = 'plus1'; b.textContent = '+1'; b.onanimationend = () => b.remove(); im.appendChild(b); }
+    try { navigator.vibrate && navigator.vibrate(15); } catch (err) {}
+  };
+  /* tocco singolo apre la scheda dopo 250 ms; un secondo tocco sulla stessa carta entro quel tempo aggiunge una copia */
+  let tapK = null, tapT = 0;
   box.onclick = e => {
     const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
-    if (inc || dec) {
-      const k = (inc || dec).dataset.inc || (inc || dec).dataset.dec, d = inc ? 1 : -1;
-      if (o.onStep) o.onStep(k, d); else if (o.deck) deckAdd(o.deck, k, d); else addCopies(k, d, false);
-      const t = box.querySelector(`.tile[data-k="${CSS.escape(k)}"]`);
-      if (t) t.outerHTML = tileHTML(BY[k], o);
-      return;
-    }
-    const op = e.target.closest('[data-open]');
-    if (op) { if (o.onTap) o.onTap(op.dataset.open); else openCard(op.dataset.open, { list: list.map(c => c.k), deck: o.deck }); }
+    if (inc || dec) { step((inc || dec).dataset.inc || (inc || dec).dataset.dec, inc ? 1 : -1); return; }
+    const op = e.target.closest('[data-open]'); if (!op) return;
+    const k = op.dataset.open;
+    const open = () => { if (o.onTap) o.onTap(k); else openCard(k, { list: list.map(c => c.k), deck: o.deck }); };
+    if (o.noDbl) { open(); return; }
+    clearTimeout(tapT);
+    if (tapK === k) { tapK = null; plusOne(k); return; }
+    tapK = k; tapT = setTimeout(() => { tapK = null; open(); }, 250);
   };
   return { update(k) { const t = box.querySelector(`.tile[data-k="${CSS.escape(k)}"]`); if (t && BY[k]) t.outerHTML = tileHTML(BY[k], o); } };
 }

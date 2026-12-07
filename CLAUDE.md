@@ -126,11 +126,15 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 
 Verifica queste regole sulle regole ufficiali aggiornate prima di cambiarle.
 
+## Fatto
+
+- **Doppio tocco sulla tessera = +1 copia normale** (in `mountGrid`, `cards.js`): "+1" animato e vibrazione; il tocco singolo apre la scheda dopo 250 ms. Vale in tutte le griglie; nella scelta carte del mazzo aggiunge al mazzo. Disattivato nel profilo pubblico (`noDbl`). `touch-action: manipulation` sulle tessere.
+- L'utente non ha una collezione da importare dalla vecchia app.
+
 ## Cose da fare, in ordine
 
-1. **Doppio tocco sulla tessera = +1 copia normale** (come Neon), con un "+1" animato sulla carta e la vibrazione dove esiste. Il **tocco singolo apre la scheda**: aspetta circa 250 ms per distinguerlo dal doppio. Vale ovunque ci sia una griglia: Carte, Set, ricerca. Nella scelta carte del mazzo il doppio tocco aggiunge al mazzo. Su iOS evita lo zoom da doppio tocco con `touch-action: manipulation` sulle tessere.
-2. **Chiedi all'utente le altre differenze rispetto a Neon** e annotale qui in una lista "Richieste Neon". Esempi da chiedere: pressione lunga, scorrimento sulle tessere, cosa c'è nella tab bar, cosa mostra la home.
-3. **Controlla i dati veri** sul sito pubblicato:
+1. **Chiedi all'utente le altre differenze rispetto a Neon** e annotale qui in una lista "Richieste Neon". Esempi da chiedere: pressione lunga, scorrimento sulle tessere, cosa c'è nella tab bar, cosa mostra la home.
+2. **Controlla i dati veri** sul sito pubblicato:
    - immagini presenti;
    - prezzi presenti;
    - log di Cardmarket;
@@ -139,10 +143,7 @@ Verifica queste regole sulle regole ufficiali aggiornate prima di cambiarle.
    - i tipi `Signature` e `Token` effettivi.
 
    Fino a oggi l'app è stata provata solo con dati finti, in un browser con le dimensioni di un iPhone.
-4. **Scanner come Neon 3.0** (riconoscimento dall'artwork invece che dal testo). Serve leggere i pixel delle immagini delle carte: verifica se `cmsassets.rgpub.io` manda gli header CORS. Se sì, si può fare una hash percettiva dell'area dell'illustrazione, calcolata nel workflow e salvata in `data/`, da confrontare col fotogramma. Se no, si tiene l'OCR attuale e si migliora la lettura del codice in basso a sinistra (es. `UNL • 121/219`).
-5. L'utente non ha ancora importato la collezione dalla vecchia app. Si fa così:
-   - nella vecchia app: Backup → "Copia testo";
-   - nella nuova: Altro → Backup e CSV → "Incolla backup come testo".
+3. **Scanner come Neon 3.0** (riconoscimento dall'artwork invece che dal testo). Serve leggere i pixel delle immagini delle carte: verifica se `cmsassets.rgpub.io` manda gli header CORS. Se sì, si può fare una hash percettiva dell'area dell'illustrazione, calcolata nel workflow e salvata in `data/`, da confrontare col fotogramma. Se no, si tiene l'OCR attuale e si migliora la lettura del codice in basso a sinistra (es. `UNL • 121/219`).
 
 ## Come lavorare a ogni modifica
 
