@@ -172,7 +172,7 @@ function showPop(hit, added) {
   const pop = $('.pop', SC.el); let cur = hit.cards[0].k, foil = false;
   const draw = () => {
     const c = BY[cur], p = autoPrice(cur, foil);
-    pop.innerHTML = `<div class="th">${imgTag(c, 200)}</div><div><b style="display:block;font-size:17px">${esc(c.bn)}</b><span class="mut" style="font-size:13px">${esc(c.s)} ${c.no} · ${esc(VAR_IT[c.v] || '')} · da ${esc(hit.how)}</span><div class="pr">${p ? money(p.eur) : '–'}</div>
+    pop.innerHTML = `<div class="th">${imgTag(c, 200)}</div><div><b style="display:block;font-size:17px">${esc(c.bn)}</b><span class="mut" style="font-size:13px">${esc(codeOf(c))} · ${esc(VAR_IT[c.v] || '')} · da ${esc(hit.how)}</span><div class="pr">${p ? money(p.eur) : '–'}</div>
       <div style="display:flex;gap:8px;margin-top:8px"><div class="seg" style="flex:1"><button data-pf="0" aria-pressed="${!foil}">Normale</button><button data-pf="1" aria-pressed="${foil}">Foil</button></div>${added ? `<button class="btn" data-undo style="min-height:40px">Annulla</button>` : `<button class="btn pri" data-ok style="min-height:40px">Aggiungi</button>`}</div></div>
       ${hit.cards.length > 1 ? `<div class="alts">${hit.cards.slice(0, 12).map(x => `<button data-alt="${esc(x.k)}" aria-current="${x.k === cur}"><div class="im">${imgTag(x, 120)}</div></button>`).join('')}</div>` : ''}`;
   };
@@ -213,7 +213,7 @@ function onScanClick(e, st) {
 function manualFind(cb) {
   const sh = sheets.open(`<label class="search">${ICON.search}<input id="mfQ" type="search" placeholder="Nome o codice, es. UNL 121" autocomplete="off"></label><div class="list" id="mfL"></div>`, { title: 'Cerca la carta', full: true });
   const inp = $('#mfQ', sh.body); setTimeout(() => inp.focus(), 300);
-  const draw = () => { const l = inp.value.trim().length < 2 ? [] : filterCards({ ...DEF_F(), q: inp.value, sort: 'name' }).slice(0, 40); $('#mfL', sh.body).innerHTML = l.map(c => `<button class="li" data-k="${esc(c.k)}"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(c.s)} ${c.no} · ${esc(VAR_IT[c.v])}</small></span><span class="rt">${money(marketOf(c.k))}</span></button>`).join('') || '<div class="li mut">Scrivi almeno 2 lettere</div>'; };
+  const draw = () => { const l = inp.value.trim().length < 2 ? [] : filterCards({ ...DEF_F(), q: inp.value, sort: 'name' }).slice(0, 40); $('#mfL', sh.body).innerHTML = l.map(c => `<button class="li" data-k="${esc(c.k)}"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(codeOf(c))} · ${esc(VAR_IT[c.v])}</small></span><span class="rt">${money(marketOf(c.k))}</span></button>`).join('') || '<div class="li mut">Scrivi almeno 2 lettere</div>'; };
   inp.oninput = debounce(draw, 150); draw();
   $('#mfL', sh.body).onclick = e => { const b = e.target.closest('[data-k]'); if (b) { sheets.close(); cb(b.dataset.k); } };
 }
@@ -224,7 +224,7 @@ function reviewSession() {
   const draw = () => {
     const it = SESSION.items;
     sh.body.innerHTML = it.length ? `<p class="mut" style="margin:0 0 10px">${pl(it.length, 'carta', 'carte')} · valore ${money(sessionValue())}. Controlla versione e foil, poi aggiungile tutte.</p>
-      <div class="list">${it.map((x, i) => { const c = BY[x.k]; if (!c) return ''; const had = owned(x.k); return `<div class="li"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(c.s)} ${c.no} · ${esc(VAR_IT[c.v])}${had ? ` · ne hai già ${had}` : ' · nuova'}</small></span><button class="chip" data-tf="${i}" aria-pressed="${x.f}">Foil</button><span class="rt" style="min-width:64px"><b>${money(unitPriceAuto(x.k, x.f))}</b></span><button class="x" data-rm="${i}" aria-label="Togli">${ICON.x}</button></div>`; }).join('')}</div>
+      <div class="list">${it.map((x, i) => { const c = BY[x.k]; if (!c) return ''; const had = owned(x.k); return `<div class="li"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(codeOf(c))} · ${esc(VAR_IT[c.v])}${had ? ` · ne hai già ${had}` : ' · nuova'}</small></span><button class="chip" data-tf="${i}" aria-pressed="${x.f}">Foil</button><span class="rt" style="min-width:64px"><b>${money(unitPriceAuto(x.k, x.f))}</b></span><button class="x" data-rm="${i}" aria-label="Togli">${ICON.x}</button></div>`; }).join('')}</div>
       <button class="btn pri w" style="margin-top:14px" data-all>Aggiungi ${pl(it.length, 'carta', 'carte')} alla collezione</button><button class="btn ghost w" style="margin-top:8px" data-clear>Svuota la sessione</button>`
       : `<div class="empty"><b>Nessuna carta scansionata</b>Inquadra una carta: il codice in basso a sinistra viene letto da solo.</div>`;
   };

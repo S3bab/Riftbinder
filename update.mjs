@@ -1,5 +1,5 @@
 // Riftbinder — aggiornamento notturno dei dati (gira su GitHub Actions con Node 20 o più recente).
-// Scrive data/cards.json (catalogo da Riftcodex), data/prices.json (TCGplayer via TCGCSV + Cardmarket),
+// Scrive data/cards.json (catalogo: galleria ufficiale Riot + Riftcodex per i promo), data/prices.json (TCGplayer via TCGCSV + Cardmarket),
 // data/h/<SET>.json (storico prezzi, 180 giorni) e data/meta.json.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 
@@ -20,102 +20,117 @@ async function get(url, { tries = 4, quiet = false } = {}) {
   throw new Error('GET failed ' + url);
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-
-/* ---------- stessa forma di core.js (trimCard) ---------- */
-const keyOf = rid => {
-  const p = String(rid || '').split('-');
-  const set = (p[0] || '').toUpperCase();
-  let mid = (p[1] || '').toUpperCase();
-  mid = mid.replace(/^(\D*)(\d+)/, (m, a, b) => a + (a ? b : b.padStart(3, '0')));
-  mid = mid.replace(/(\d)A$/, '$1a');
-  return set + '-' + mid;
-};
-const baseName = n => String(n || '').replace(/\s*\((alternate art|alt art|signature|overnumbered|showcase|foil|promo|[^)]*art[^)]*)\)\s*$/i, '').trim();
-function trimCard(c) {
-  const m = c.metadata || {}, cl = c.classification || {}, at = c.attributes || {}, md = c.media || {}, tx = c.text || {};
-  const t = cl.type || '', st = cl.supertype || '';
-  let v = 'base';
-  if (m.signature) v = 'sig'; else if (m.overnumbered) v = 'over'; else if (m.alternate_art) v = 'alt';
-  else if (t === 'Token' || st === 'Token') v = 'token'; else if (t === 'Rune') v = 'rune'; else if (/showcase/i.test(c.name)) v = 'show';
-  return {
-    k: keyOf(c.riftbound_id), rid: c.riftbound_id, n: c.name, bn: baseName(c.name), s: String((c.set || {}).set_id || '').toUpperCase(), sl: (c.set || {}).label || '',
-    no: c.collector_number, t, st, r: cl.rarity || '', d: cl.domain || [], e: at.energy, m: at.might, p: at.power,
-    tx: tx.plain || '', fl: tx.flavour || '', a: md.artist || '', tg: c.tags || [], img: md.image_url || '', o: c.orientation || 'portrait', v, tp: c.tcgplayer_id || ''
-  };
-}
+/* catalogo: stesso codice dell'app (catalog.js) */
+await import('./catalog.js');
+const { build, fetchRiot, fetchRiftcodex, baseName } = globalThis.RBCAT;
+const must = async url => { const j = await get(url); if (!j) throw new Error('risposta vuota (403/404) da ' + url); return j; };
 
 await mkdir('data/h', { recursive: true });
 const meta = await readJSON('data/meta.json', {});
+const prev = await readJSON('data/cards.json', null);
 
-/* ---------- 1. catalogo da Riftcodex ---------- */
-const RC = 'https://api.riftcodex.com';
-async function allPages(path) {
-  const out = []; let page = 1, pages = 1;
-  do { const j = await get(`${RC}${path}${path.includes('?') ? '&' : '?'}page=${page}&size=100`); out.push(...j.items); pages = j.pages || 1; page++; await sleep(120); } while (page <= pages);
-  return out;
-}
-const rcSets = await allPages('/sets');
-const rcCards = await allPages('/cards?sort=collector_number');
-const cards = rcCards.map(trimCard).filter(c => c.k && c.s);
-const seen = {};
-cards.forEach(c => { if (seen[c.k]) { let i = 2; while (seen[c.k + '~' + i]) i++; c.k += '~' + i; } seen[c.k] = 1; });
-const sets = rcSets.map(s => ({ id: String(s.set_id).toUpperCase(), name: s.name, date: String(s.published_on || '').slice(0, 10), count: s.card_count, tcg: s.tcgplayer_id || null, cm: [].concat(s.cardmarket_id || []).map(String) }));
+/* ---------- 1. TCGplayer via TCGCSV: prodotti e prezzi (aggiornato ogni giorno verso le 20 UTC) ---------- */
+const ed = (p, n) => ((p.extendedData || []).find(x => x.name === n) || {}).value;
+let tcg = [];
+try {
+  const cats = await must('https://tcgcsv.com/tcgplayer/categories');
+  const cat = (cats.results || []).find(c => /riftbound/i.test(`${c.name} ${c.displayName}`));
+  if (!cat) throw new Error('categoria Riftbound non trovata');
+  const groups = (await must(`https://tcgcsv.com/tcgplayer/${cat.categoryId}/groups`)).results || [];
+  for (const g of groups) {
+    await sleep(150);
+    const prices = (await get(`https://tcgcsv.com/tcgplayer/${cat.categoryId}/${g.groupId}/prices`, { quiet: true }) || {}).results || [];
+    await sleep(150);
+    const prods = (await get(`https://tcgcsv.com/tcgplayer/${cat.categoryId}/${g.groupId}/products`, { quiet: true }) || {}).results || [];
+    tcg.push({ g, prods, prices });
+  }
+} catch (e) { console.warn('TCGplayer non disponibile:', e.message); tcg = []; }
+/* numero stampato -> prodotto: "RAD|061a/167", "UNL|T04", "VEN|SP1/006" */
+const tcgIdx = {}, tcgDates = {};
+tcg.forEach(({ g, prods }) => {
+  tcgDates[String(g.abbreviation).toUpperCase()] = String(g.publishedOn || '').slice(0, 10);
+  prods.forEach(p => { const nm = ed(p, 'Number'); if (nm) String(nm).split('//').forEach(x => { tcgIdx[String(g.abbreviation).toUpperCase() + '|' + x.trim()] = p; }); });
+});
+const tcgType = t => /legend/i.test(t) ? 'Legend' : /battlefield/i.test(t) ? 'Battlefield' : /rune/i.test(t) ? 'Rune' : /gear|equip/i.test(t) ? 'Gear' : /spell/i.test(t) ? 'Spell' : /unit/i.test(t) ? 'Unit' : '';
+const hint = (set, c) => { const p = tcgIdx[set + '|' + String(c.publicCode || '').replace(/^[A-Z0-9]+-/, '')]; return p ? { tp: String(p.productId), type: tcgType(ed(p, 'Card Type') || '') } : {}; };
+
+/* ---------- 2. catalogo: galleria ufficiale Riot + Riftcodex per i promo ---------- */
+let riot = null, rc = null;
+try { riot = await fetchRiot(must); console.log(`Galleria Riot: ${riot.cards.length} carte, ${riot.sets.length} set`); } catch (e) { console.warn('Galleria Riot non disponibile:', e.message); }
+try { rc = await fetchRiftcodex(must); console.log(`Riftcodex: ${rc.cards.length} carte`); } catch (e) { console.warn('Riftcodex non disponibile:', e.message); }
+let cards, sets;
+if ((riot && riot.cards.length) || (rc && rc.cards.length)) {
+  ({ cards, sets } = build(riot || { cards: [], sets: [] }, rc, { hint, dates: tcgDates }));
+  if (prev && prev.cards) {
+    /* fonte mancante: riprendo da ieri i set e i testi di colore che oggi non arrivano */
+    const have = new Set(sets.map(s => s.id)), old = {};
+    prev.cards.forEach(c => { old[c.k] = c; });
+    if (!rc) { prev.cards.filter(c => !have.has(c.s)).forEach(c => cards.push(c)); (prev.sets || []).filter(s => !have.has(s.id)).forEach(s => sets.push(s)); }
+    cards.forEach(c => { const o = old[c.k]; if (o) { if (!c.fl && o.fl) c.fl = o.fl; if (!c.tp && o.tp) c.tp = o.tp; } });
+    const ps = {}; (prev.sets || []).forEach(s => { ps[s.id] = s; });
+    sets.forEach(s => { const o = ps[s.id]; if (o) { if (!s.date) s.date = o.date; if (!s.cm.length && o.cm) s.cm = o.cm; if (!s.tcg) s.tcg = o.tcg; } });
+  }
+} else if (prev && prev.cards && prev.cards.length) {
+  console.warn('Nessuna fonte del catalogo raggiungibile: tengo il catalogo precedente');
+  ({ cards, sets } = prev);
+} else throw new Error('catalogo non disponibile');
 await writeFile('data/cards.json', JSON.stringify({ updated: today, sets, cards }));
-console.log(`carte: ${cards.length}, set: ${sets.length}`);
+console.log(`carte: ${cards.length}, set: ${sets.length} (${sets.map(s => s.id + ' ' + s.count).join(', ')})`);
 
-/* ---------- 2. TCGplayer via TCGCSV (aggiornato ogni giorno verso le 20 UTC) ---------- */
+/* ---------- prezzi TCGplayer ---------- */
 const prices = {}; // key -> { tm:[n,f], tl:[n,f], cm:[n,f], cl:[n,f] }
 const P = k => (prices[k] = prices[k] || {});
 const sealed = [];
-try {
-  const cats = await get('https://tcgcsv.com/tcgplayer/categories');
-  const cat = (cats.results || []).find(c => /riftbound/i.test(`${c.name} ${c.displayName}`));
-  if (!cat) throw new Error('categoria Riftbound non trovata');
-  const byTp = {}; cards.forEach(c => { if (c.tp) byTp[String(c.tp)] = c; });
-  const groups = (await get(`https://tcgcsv.com/tcgplayer/${cat.categoryId}/groups`)).results || [];
-  for (const g of groups) {
-    await sleep(150);
-    const pr = (await get(`https://tcgcsv.com/tcgplayer/${cat.categoryId}/${g.groupId}/prices`, { quiet: true }) || {}).results || [];
-    await sleep(150);
-    const prods = (await get(`https://tcgcsv.com/tcgplayer/${cat.categoryId}/${g.groupId}/products`, { quiet: true }) || {}).results || [];
-    const pmap = {}; pr.forEach(x => { (pmap[x.productId] = pmap[x.productId] || {})[/foil/i.test(x.subTypeName || '') ? 'f' : 'n'] = x; });
-    for (const id in pmap) {
-      const c = byTp[id], e = pmap[id];
-      const mk = x => x ? (x.marketPrice ?? x.midPrice ?? null) : null, lo = x => x ? (x.lowPrice ?? x.directLowPrice ?? null) : null;
-      if (c) { const p = P(c.k); p.tm = [mk(e.n), mk(e.f)]; p.tl = [lo(e.n), lo(e.f)]; }
-    }
-    prods.forEach(p => {
-      const isCard = (p.extendedData || []).some(x => /number/i.test(x.name));
-      if (isCard || byTp[String(p.productId)]) return;
-      const e = pmap[p.productId] && (pmap[p.productId].n || pmap[p.productId].f);
-      sealed.push({ id: p.productId, n: p.name, img: p.imageUrl || '', g: g.name, tm: e ? (e.marketPrice ?? e.midPrice ?? null) : null, tl: e ? (e.lowPrice ?? null) : null });
-    });
+const byTp = {}; cards.forEach(c => { if (c.tp) byTp[String(c.tp)] = c; });
+tcg.forEach(({ g, prods, prices: pr }) => {
+  const pmap = {}; pr.forEach(x => { (pmap[x.productId] = pmap[x.productId] || {})[/foil/i.test(x.subTypeName || '') ? 'f' : 'n'] = x; });
+  for (const id in pmap) {
+    const c = byTp[id], e = pmap[id];
+    const mk = x => x ? (x.marketPrice ?? x.midPrice ?? null) : null, lo = x => x ? (x.lowPrice ?? x.directLowPrice ?? null) : null;
+    if (c) { const p = P(c.k); p.tm = [mk(e.n), mk(e.f)]; p.tl = [lo(e.n), lo(e.f)]; }
   }
-  console.log(`TCGplayer: ${Object.keys(prices).length} carte con prezzo, ${sealed.length} sigillati`);
-} catch (e) { console.warn('TCGplayer non disponibile:', e.message); }
+  prods.forEach(p => {
+    if (ed(p, 'Number') || byTp[String(p.productId)]) return;
+    const e = pmap[p.productId] && (pmap[p.productId].n || pmap[p.productId].f);
+    sealed.push({ id: p.productId, n: p.name, img: p.imageUrl || '', g: g.name, tm: e ? (e.marketPrice ?? e.midPrice ?? null) : null, tl: e ? (e.lowPrice ?? null) : null });
+  });
+});
+if (tcg.length) console.log(`TCGplayer: ${Object.keys(prices).length} carte con prezzo, ${sealed.length} sigillati`);
 
 /* ---------- 3. cambio USD -> EUR (BCE via Frankfurter) ---------- */
 let usdEur = meta.usdEur || 0.92;
-try { const fx = await get('https://api.frankfurter.app/latest?from=USD&to=EUR', { quiet: true }); if (fx && fx.rates && fx.rates.EUR) usdEur = fx.rates.EUR; } catch { /* resta il cambio precedente */ }
+try { const fx = await get('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR', { quiet: true }); if (fx && fx.rates && fx.rates.EUR) usdEur = fx.rates.EUR; } catch { /* resta il cambio precedente */ }
 
 /* ---------- 4. Cardmarket: listino pubblico (product catalog + price guide) ---------- */
-let cmGame = meta.cmGame || null;
+let cmGame = meta.cmGame || 22;
 try {
   const CMB = 'https://downloads.s3.cardmarket.com/productCatalog';
   const cmExp = new Set(sets.flatMap(s => s.cm));
   const tryGame = async id => {
     const j = await get(`${CMB}/productList/products_singles_${id}.json`, { tries: 2, quiet: true });
     if (!j || !Array.isArray(j.products)) return null;
-    const hits = j.products.filter(p => cmExp.has(String(p.idExpansion))).length;
+    const hits = j.products.filter(p => cmExp.size ? cmExp.has(String(p.idExpansion)) : /riftbound/i.test(p.categoryName || '')).length;
     return hits > 20 ? j : null;
   };
   let list = cmGame ? await tryGame(cmGame) : null;
-  if (!list && cmExp.size) {
+  if (!list) {
     for (const id of [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 5, 4, 2]) {
       list = await tryGame(id); if (list) { cmGame = id; break; } await sleep(300);
     }
   }
   if (!list) throw new Error('listino Riftbound non trovato');
+  /* espansioni principali riconosciute dai prodotti sigillati: "Radiance Booster Box" -> RAD.
+     Le espansioni promo (Nexus Night, Promo) restano quelle indicate da Riftcodex. */
+  const ns = await get(`${CMB}/productList/products_nonsingles_${cmGame}.json`, { tries: 2, quiet: true });
+  if (ns && Array.isArray(ns.products)) {
+    const exp = {}; ns.products.forEach(p => { (exp[p.idExpansion] = exp[p.idExpansion] || []).push(String(p.name)); });
+    const taken = new Set(sets.flatMap(s => s.cm));
+    for (const id in exp) {
+      if (taken.has(String(id)) || exp[id].some(n => /promo|nexus night/i.test(n))) continue;
+      const s = sets.find(s => s.name && exp[id].some(n => norm(n).startsWith(norm(s.name)))) ;
+      if (s && !s.cm.length) { s.cm = [String(id)]; taken.add(String(id)); }
+    }
+  }
   const guide = await get(`${CMB}/priceGuide/price_guide_${cmGame}.json`);
   const pg = {}; (guide.priceGuides || []).forEach(x => { pg[x.idProduct] = x; });
   /* abbinamento: stessa espansione + stesso nome base; le versioni si accoppiano in ordine */
@@ -126,7 +141,7 @@ try {
     const key = set + '|' + norm(baseName(String(p.name).replace(/\s*\(V\.\s*\d+[^)]*\)\s*$/i, '')));
     (cmBy[key] = cmBy[key] || []).push(p);
   });
-  const rank = { base: 0, rune: 0, alt: 1, over: 2, show: 3, sig: 4, promo: 5, token: 6 };
+  const rank = { base: 0, rune: 0, alt: 1, over: 2, show: 3, sig: 4, metal: 5, promo: 5, token: 6 };
   const groupsRc = {};
   cards.forEach(c => { const key = c.s + '|' + norm(c.bn); (groupsRc[key] = groupsRc[key] || []).push(c); });
   let matched = 0;

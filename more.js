@@ -30,7 +30,7 @@ VIEWS.more = () => {
     ${li('settings', ICON.gear, 'Impostazioni', `${S.settings.cur} · ${srcName(S.settings.src)} · ${S.settings.kind === 'low' ? 'minimo' : 'mercato'}`)}
     ${li('data', ICON.grid, 'Dati e aggiornamenti', dataStatus())}
    </div>
-   <p class="dim" style="font-size:12px;margin-top:20px">Riftbinder è un progetto personale non ufficiale. Riftbound, League of Legends, nomi e immagini delle carte appartengono a Riot Games. Dati carte da Riftcodex; prezzi da Cardmarket e TCGplayer, solo indicativi.</p>`;
+   <p class="dim" style="font-size:12px;margin-top:20px">Riftbinder è un progetto personale non ufficiale. Riftbound, League of Legends, nomi e immagini delle carte appartengono a Riot Games. Dati carte dalla galleria ufficiale Riot e da Riftcodex; prezzi da Cardmarket e TCGplayer, solo indicativi.</p>`;
   v.onclick = e => { const g = e.target.closest('[data-go]'); if (g) goMore(g.dataset.go); };
 };
 function goMore(g) {
@@ -48,7 +48,7 @@ function openWish() {
     const miss = ks.reduce((a, k) => a + wishMissing(k), 0);
     el.innerHTML = navBar('Wishlist', `<button class="ib" data-copy aria-label="Copia per Cardmarket">${ICON.share}</button>`) +
       `<p class="psub">${pl(ks.length, 'carta', 'carte')} · ${pl(miss, 'copia da trovare', 'copie da trovare')} · ${money(wishCost())} in totale</p>
-      ${ks.length ? `<div class="list">${ks.map(k => { const c = BY[k], m = wishMissing(k); return `<button class="li" data-k="${esc(k)}"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(c.s)} ${c.no} · hai ${owned(k)} di ${S.col[k].wq || 1}${m ? '' : ' · completata'}</small></span><span class="rt"><b>${money(marketOf(k))}</b><small class="${m ? 'down' : 'up'}">${m ? `mancano ${m}` : 'ok'}</small></span></button>`; }).join('')}</div>
+      ${ks.length ? `<div class="list">${ks.map(k => { const c = BY[k], m = wishMissing(k); return `<button class="li" data-k="${esc(k)}"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(codeOf(c))} · hai ${owned(k)} di ${S.col[k].wq || 1}${m ? '' : ' · completata'}</small></span><span class="rt"><b>${money(marketOf(k))}</b><small class="${m ? 'down' : 'up'}">${m ? `mancano ${m}` : 'ok'}</small></span></button>`; }).join('')}</div>
       <p class="mut" style="font-size:13px">Copia la lista per incollarla nelle “Wants” di Cardmarket o nel “Mass Entry” di TCGplayer.</p>` : `<div class="empty"><b>La wishlist è vuota</b>Apri una carta e tocca il cuore.</div>`}`;
     el.onclick = e => { const b = e.target.closest('[data-k]'); if (b) openCard(b.dataset.k); if (e.target.closest('[data-copy]')) copyText(ks.filter(k => wishMissing(k)).map(k => `${wishMissing(k)} ${BY[k].bn} (${SETBY[BY[k].s].name})`).join('\n')); };
     const off = bus.on('col', () => { if (nav.stack[nav.stack.length - 1] === pg) pg.render(); }); pg.off = [off];
@@ -354,14 +354,14 @@ function openSettings() {
   };
 }
 function openData() {
-  const from = { repo: 'il tuo sito (aggiornati ogni notte)', riftcodex: 'Riftcodex, scaricati da questo telefono', cache: 'Riftcodex, copia salvata sul telefono' }[CAT.from] || '–';
+  const from = { repo: 'il tuo sito (aggiornati ogni notte)', riftcodex: 'galleria Riot e Riftcodex, scaricati da questo telefono', cache: 'copia salvata sul telefono' }[CAT.from] || '–';
   const sh = sheets.open(`<dl class="kv"><dt>Carte</dt><dd>${int(CARDS.length)} in ${SETS.length} set</dd><dt>Fonte carte</dt><dd>${esc(from)}</dd><dt>Catalogo del</dt><dd>${fmtDate(CAT.updated) || '–'}</dd><dt>Prezzi</dt><dd>${hasPrices() ? `${int(Object.keys(PR.cards).length)} carte, del ${fmtDate(PR.updated)}` : 'non attivi'}</dd><dt>Cardmarket</dt><dd>${PR.cmOk ? 'collegato' : 'non disponibile'}</dd><dt>Cambio USD→EUR</dt><dd class="num">${(PR.usdEur || 0.92).toLocaleString('it-IT', { maximumFractionDigits: 4 })}</dd></dl>
    ${hasPrices() ? '' : `<div class="pub">I prezzi automatici, il loro storico e i sigillati arrivano da un piccolo aggiornamento notturno che gira su GitHub insieme all'app. Le istruzioni sono nel file LEGGIMI.txt, passo per passo. Intanto puoi scrivere i prezzi a mano nella scheda di ogni carta.</div>`}
    <button class="btn pri w" data-up>Aggiorna adesso</button><p id="upM" class="mut"></p>`, { title: 'Dati e aggiornamenti' });
   sh.body.querySelector('[data-up]').onclick = async () => {
     const m = $('#upM', sh.body); m.textContent = 'Aggiorno…';
     try {
-      if (CAT.from !== 'repo') { const j = await fetchRiftcodex((d, n) => { m.textContent = `Scarico le carte: ${d} di ${n} pagine…`; }); LS.set('riftbinder.cards', j); applyCatalog(j, 'riftcodex'); }
+      if (CAT.from !== 'repo') { const j = await fetchRiftcodex((d, n) => { m.textContent = `Scarico le carte: passo ${d} di ${n}…`; }); LS.set('riftbinder.cards', j); applyCatalog(j, 'riftcodex'); }
       else await loadCatalog();
       await loadPrices(); HIST = {}; checkAlerts(); snapshotValue();
       m.textContent = `Fatto: ${int(CARDS.length)} carte${hasPrices() ? ', prezzi del ' + fmtDate(PR.updated) : ''}.`;

@@ -48,7 +48,7 @@ function tileHTML(c, o = {}) {
   const vb = VAR_SH[c.v] ? `<span class="vb">${VAR_SH[c.v]}</span>` : '';
   const wm = r && r.w && !o.deck && !o.plain ? '<span class="wm">WISH</span>' : '';
   const pr = marketOf(c.k);
-  const meta = o.noMeta ? '' : `<div class="meta"><span class="num">${esc(c.s)} ${esc(String(c.no).padStart(3, '0'))}</span><b class="num">${pr ? money(pr) : ''}</b></div>`;
+  const meta = o.noMeta ? '' : `<div class="meta"><span class="num">${esc(codeOf(c))}</span><b class="num">${pr ? money(pr) : ''}</b></div>`;
   const step = o.collect ? `<div class="st"><button data-dec="${esc(c.k)}" aria-label="Togli una copia">−</button><output>${o.deck ? deckQty(o.deck, c.k) : tot}</output><button data-inc="${esc(c.k)}" aria-label="Aggiungi una copia">+</button></div>` : '';
   const miss = o.dimMissing && !tot ? ' miss' : '';
   return `<div class="tile${miss}" data-k="${esc(c.k)}"><button class="im" data-open="${esc(c.k)}" style="--sc:${SETBY[c.s].c}" aria-label="${esc(c.bn)}"><span class="ph">${esc(c.bn)}<small>${esc(c.k)}</small></span>${imgTag(c, 300)}${badge}${vb}${wm}</button>${meta}${step}</div>`;
@@ -207,7 +207,7 @@ function openCard(k, ctx = {}) {
      <div class="cd-qty">${[['n', 'Normale', r.n || 0], ['f', 'Foil', r.f || 0]].map(([q, lab, v]) => `<div class="${v ? 'on' : ''}"><span>${lab}</span><span class="step"><button data-q="${q}" data-d="-1" aria-label="Togli ${lab.toLowerCase()}"${v ? '' : ' disabled'}>−</button><output>${v}</output><button data-q="${q}" data-d="1" aria-label="Aggiungi ${lab.toLowerCase()}">+</button></span></div>`).join('')}</div>
      <button class="cd-img${c.o === 'landscape' ? ' land' : ''}${foilView ? ' foil' : ''}" data-zoom aria-label="Ingrandisci">${imgUrl(c) ? `<img src="${esc(imgUrl(c, 744))}" alt="${esc(c.bn)}" referrerpolicy="no-referrer">` : `<span class="ph" style="position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(160deg,${SETBY[c.s].c},#0c1222);color:#fff;font-weight:700;padding:16px;text-align:center">${esc(c.bn)}</span>`}</button>
      <h2 class="cd-name">${esc(c.bn)}</h2>
-     <p class="cd-sub">${domDots(c.d)} ${esc(type)}${c.r ? ' · ' + esc(c.r) : ''} · ${esc(SETBY[c.s].name)} #${c.no}${VAR_IT[c.v] && c.v !== 'base' ? ' · ' + VAR_IT[c.v] : ''}</p>
+     <p class="cd-sub">${domDots(c.d)} ${esc(type)}${c.r ? ' · ' + esc(c.r) : ''} · ${esc(SETBY[c.s].name)} · ${esc(codeOf(c))}${VAR_IT[c.v] && c.v !== 'base' && VAR_IT[c.v] !== c.r ? ' · ' + VAR_IT[c.v] : ''}</p>
      ${stats ? `<p class="cd-sub num">${stats}</p>` : ''}
      <div class="pricebox">
       <div class="seg" style="margin-bottom:12px"><button data-fin="0" aria-pressed="${!foilView}">Normale</button><button data-fin="1" aria-pressed="${foilView}">Foil</button></div>
@@ -234,7 +234,7 @@ function openCard(k, ctx = {}) {
      ${r.w ? `<div class="own" style="margin-bottom:12px"><div class="orow"><div><b>Copie volute</b><small>Ne hai ${owned(k)}</small></div><span class="step"><button data-wq="-1">−</button><output>${r.wq || 1}</output><button data-wq="1">+</button></span></div></div>` : ''}
      ${c.tx || c.fl ? `<div class="rules">${c.tx ? `<p>${esc(c.tx)}</p>` : ''}${c.fl ? `<p class="fl">${esc(c.fl)}</p>` : ''}</div>` : ''}
      ${(c.tg || []).length ? `<div class="wrap" style="margin:0 0 12px">${c.tg.map(t => `<button class="chip" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
-     <dl class="kv">${c.a ? `<dt>Artista</dt><dd><a href="#" data-artist="${esc(c.a)}">${esc(c.a)}</a></dd>` : ''}<dt>Set</dt><dd>${esc(SETBY[c.s].name)} (${esc(c.s)})</dd><dt>Numero</dt><dd class="num">${c.no}</dd>${r.note ? '' : ''}</dl>
+     <dl class="kv">${c.a ? `<dt>Artista</dt><dd><a href="#" data-artist="${esc(c.a)}">${esc(c.a)}</a></dd>` : ''}<dt>Set</dt><dd>${esc(SETBY[c.s].name)} (${esc(c.s)})</dd><dt>Numero</dt><dd class="num">${esc(codeOf(c))}</dd>${r.note ? '' : ''}</dl>
      <label class="l" style="margin:6px 0 10px">Note<input class="f" data-note value="${esc(r.note || '')}" placeholder="es. presa al torneo, firmata"></label>
      <details style="margin:0 0 12px"><summary class="mut" style="padding:8px 0">Prezzo manuale (se non c'è quello automatico)</summary><div class="row2" style="margin-top:6px"><label class="l">Normale €<input class="f" data-mp="p" type="number" min="0" step="0.01" inputmode="decimal" value="${r.p || ''}"></label><label class="l">Foil €<input class="f" data-mp="pf" type="number" min="0" step="0.01" inputmode="decimal" value="${r.pf || ''}"></label></div></details>
      <div class="links"><a class="btn" href="https://www.cardmarket.com/it/Riftbound/Products/Search?searchString=${encodeURIComponent(c.bn)}" target="_blank" rel="noopener">Cardmarket</a><a class="btn" href="${c.tp ? 'https://www.tcgplayer.com/product/' + encodeURIComponent(c.tp) : 'https://www.tcgplayer.com/search/riftbound-league-of-legends-trading-card-game/product?q=' + encodeURIComponent(c.bn)}" target="_blank" rel="noopener">TCGplayer</a></div>`;

@@ -49,8 +49,8 @@ const DOMS = ['Fury', 'Calm', 'Mind', 'Body', 'Chaos', 'Order'];
 const DCOL = { Fury: '#e0463f', Calm: '#3fae6a', Mind: '#3f86e0', Body: '#ec8f2b', Chaos: '#9a5ae0', Order: '#e3be3d', Colorless: '#8b95a8' };
 const TYPE_ORDER = ['Legend', 'Champion', 'Unit', 'Spell', 'Gear', 'Signature', 'Battlefield', 'Rune', 'Token'];
 const TYPE_IT = { Legend: 'Leggenda', Champion: 'Campione', Unit: 'Unità', Spell: 'Magia', Gear: 'Equipaggiamento', Signature: 'Firma', Battlefield: 'Campo di battaglia', Rune: 'Runa', Token: 'Token' };
-const VAR_IT = { base: 'Base', alt: 'Arte alternativa', over: 'Overnumbered', sig: 'Firmata', show: 'Showcase', promo: 'Promo', token: 'Token', rune: 'Runa' };
-const VAR_SH = { base: '', alt: 'ALT', over: 'OVN', sig: 'FIRMA', show: 'SHOW', promo: 'PROMO', token: '', rune: '' };
+const VAR_IT = { base: 'Base', alt: 'Arte alternativa', over: 'Overnumbered', sig: 'Firmata', show: 'Showcase', promo: 'Promo', metal: 'Metal', token: 'Token', rune: 'Runa' };
+const VAR_SH = { base: '', alt: 'ALT', over: 'OVN', sig: 'FIRMA', show: 'SHOW', promo: 'PROMO', metal: 'METAL', token: '', rune: '' };
 const RAR_ORD = ['Common', 'Uncommon', 'Rare', 'Epic', 'Showcase', 'Promo'];
 const SET_COL = { OGS: '#b8893a', OGN: '#c9a033', SFD: '#4f8fb8', UNL: '#c41f63', VEN: '#8a68b0', RAD: '#4f63b8' };
 const CONDS = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -94,30 +94,12 @@ const bus = {
 
 /* ---------- catalogo ---------- */
 let CARDS = [], BY = {}, SETS = [], SETBY = {}, BYTP = {}, CAT = { updated: '', from: '' };
-const keyOf = rid => {
-  const p = String(rid || '').split('-');
-  const set = (p[0] || '').toUpperCase();
-  let mid = (p[1] || '').toUpperCase();
-  mid = mid.replace(/^(\D*)(\d+)/, (m, a, b) => a + (a ? b : b.padStart(3, '0')));
-  mid = mid.replace(/(\d)A$/, '$1a');
-  return set + '-' + mid;
-};
-const baseName = n => String(n || '').replace(/\s*\((alternate art|alt art|signature|overnumbered|showcase|foil|promo|[^)]*art[^)]*)\)\s*$/i, '').trim();
-/* stessa forma prodotta da update.mjs */
-function trimCard(c) {
-  const m = c.metadata || {}, cl = c.classification || {}, at = c.attributes || {}, md = c.media || {}, tx = c.text || {};
-  const t = cl.type || '', st = cl.supertype || '';
-  let v = 'base';
-  if (m.signature) v = 'sig'; else if (m.overnumbered) v = 'over'; else if (m.alternate_art) v = 'alt';
-  else if (t === 'Token' || st === 'Token') v = 'token'; else if (t === 'Rune') v = 'rune'; else if (/showcase/i.test(c.name)) v = 'show';
-  return {
-    k: keyOf(c.riftbound_id), rid: c.riftbound_id, n: c.name, bn: baseName(c.name), s: String((c.set || {}).set_id || '').toUpperCase(), sl: (c.set || {}).label || '',
-    no: c.collector_number, t, st, r: cl.rarity || '', d: cl.domain || [], e: at.energy, m: at.might, p: at.power,
-    tx: tx.plain || '', fl: tx.flavour || '', a: md.artist || '', tg: c.tags || [], img: md.image_url || '', o: c.orientation || 'portrait', v, tp: c.tcgplayer_id || ''
-  };
-}
+/* keyOf, baseName e la conversione delle carte sono in catalog.js (RBCAT), condiviso con update.mjs */
+const baseName = RBCAT.baseName;
+/* codice stampato sulla carta: "OGN 030a", "RAD R01a", "VEN SP1", "OPP 017" */
+const codeOf = c => c.s + ' ' + (c.k.slice(c.s.length + 1).split('-')[0] || String(c.no)).replace(/~\d+$/, '');
 const ctype = c => (c.t === 'Unit' && c.st === 'Champion') ? 'Champion' : (c.st === 'Signature' ? 'Signature' : (c.t || 'Altro'));
-const VORD = { base: 0, alt: 1, over: 2, sig: 3, show: 4, promo: 5, rune: 6, token: 7 };
+const VORD = { base: 0, alt: 1, over: 2, sig: 3, show: 4, promo: 5, metal: 5, rune: 6, token: 7 };
 
 function applyCatalog(j, from) {
   const cards = (j.cards || []).filter(c => c && c.k);
@@ -132,7 +114,8 @@ function applyCatalog(j, from) {
   const pal = ['#2f9e8f', '#b2563a', '#6a7fd1', '#9d6bb8', '#c0894a', '#4a9bc0', '#b84a6a'];
   SETS.forEach((s, i) => { s.i = i; s.c = SET_COL[s.id] || pal[i % pal.length]; });
   SETBY = {}; SETS.forEach(s => { SETBY[s.id] = s; });
-  cards.sort((a, b) => (SETBY[a.s].i - SETBY[b.s].i) || (a.no - b.no) || ((VORD[a.v] ?? 9) - (VORD[b.v] ?? 9)) || a.k.localeCompare(b.k));
+  const grp = c => /^\d/.test(c.k.split('-')[1] || '') ? 0 : 1; /* prima i numeri, poi rune (R01), speciali (SP1) e token (T01) */
+  cards.sort((a, b) => (SETBY[a.s].i - SETBY[b.s].i) || (grp(a) - grp(b)) || (a.no - b.no) || ((VORD[a.v] ?? 9) - (VORD[b.v] ?? 9)) || a.k.localeCompare(b.k));
   CARDS = cards; BY = {}; BYTP = {};
   cards.forEach((c, i) => { c.ix = i; BY[c.k] = c; if (c.tp) BYTP[c.tp] = c; });
   SETS.forEach(s => {
@@ -145,26 +128,16 @@ function applyCatalog(j, from) {
 
 async function fetchJSON(url, opt) { const r = await fetch(url, opt); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
 
+/* catalogo scaricato dal telefono quando manca data/cards.json: galleria ufficiale Riot + Riftcodex per i promo */
 async function fetchRiftcodex(progress) {
-  const API = 'https://api.riftcodex.com';
-  const getPage = async (path) => {
-    let err;
-    for (let a = 0; a < 4; a++) { try { return await fetchJSON(API + path, { cache: 'no-store' }); } catch (e) { err = e; await sleep(600 * 2 ** a); } }
-    throw err;
-  };
-  const sets = [];
-  try { const sj = await getPage('/sets?page=1&size=100'); sets.push(...sj.items); } catch (e) { /* i set si ricavano dalle carte */ }
-  const first = await getPage('/cards?page=1&size=100');
-  const pages = Math.min(first.pages || 1, 60), items = [...first.items];
-  let next = 2, done = 1;
-  progress && progress(done, pages);
-  const worker = async () => { while (next <= pages) { const p = next++; const j = await getPage('/cards?page=' + p + '&size=100'); items.push(...j.items); done++; progress && progress(done, pages); } };
-  await Promise.all([worker(), worker(), worker(), worker()]);
-  return {
-    updated: todayStr(),
-    sets: sets.map(s => ({ id: s.set_id, name: s.name, date: (s.published_on || '').slice(0, 10), count: s.card_count })),
-    cards: items.map(trimCard)
-  };
+  const get = async url => { let err; for (let a = 0; a < 3; a++) { try { return await fetchJSON(url, { cache: 'no-store' }); } catch (e) { err = e; await sleep(600 * 2 ** a); } } throw err; };
+  let riot = null, rc = null;
+  try { riot = await RBCAT.fetchRiot(get); } catch (e) { /* galleria non raggiungibile */ }
+  progress && progress(1, 2);
+  try { rc = await RBCAT.fetchRiftcodex(get); } catch (e) { if (!riot) throw e; }
+  progress && progress(2, 2);
+  const { sets, cards } = RBCAT.build(riot || { cards: [], sets: [] }, rc);
+  return { updated: todayStr(), sets, cards };
 }
 
 async function loadCatalog(progress) {

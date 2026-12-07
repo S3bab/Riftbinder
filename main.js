@@ -13,7 +13,7 @@ async function boot() {
   const msg = t => { $('#splashMsg').textContent = t; }, bar = p => { $('#splashBar').style.width = p + '%'; };
   try {
     msg('Carico il catalogo…'); bar(15);
-    await loadCatalog((d, n) => { msg(`Scarico le carte la prima volta: ${d} di ${n} pagine…`); bar(15 + d / n * 70); });
+    await loadCatalog((d, n) => { msg(`Scarico le carte la prima volta: passo ${d} di ${n}…`); bar(15 + d / n * 70); });
   } catch (e) {
     msg('Serve internet la prima volta per scaricare le carte.');
     const b = document.createElement('button'); b.className = 'btn pri'; b.style.marginTop = '14px'; b.textContent = 'Riprova';

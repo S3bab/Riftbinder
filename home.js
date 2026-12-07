@@ -13,7 +13,7 @@ VIEWS.home = () => {
   const movers = hasPrices() ? CARDS.filter(c => chg7(c.k) != null && marketOf(c.k) >= 1) : [];
   const up = movers.slice().sort((a, b) => chg7(b.k) - chg7(a.k)).slice(0, 5).filter(c => chg7(c.k) > 0);
   const dn = movers.slice().sort((a, b) => chg7(a.k) - chg7(b.k)).slice(0, 5).filter(c => chg7(c.k) < 0);
-  const moverRow = c => `<button class="li" data-open="${esc(c.k)}"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(c.s)} ${c.no}${VAR_SH[c.v] ? ' · ' + VAR_SH[c.v] : ''}</small></span><span class="rt"><b>${money(marketOf(c.k))}</b><small class="${chg7(c.k) >= 0 ? 'up' : 'down'}">${pct(chg7(c.k))}</small></span></button>`;
+  const moverRow = c => `<button class="li" data-open="${esc(c.k)}"><span class="th">${imgTag(c, 120)}</span><span class="tx"><b>${esc(c.bn)}</b><small>${esc(codeOf(c))}${VAR_SH[c.v] ? ' · ' + VAR_SH[c.v] : ''}</small></span><span class="rt"><b>${money(marketOf(c.k))}</b><small class="${chg7(c.k) >= 0 ? 'up' : 'down'}">${pct(chg7(c.k))}</small></span></button>`;
   const totalBase = SETS.reduce((a, s) => a + s.base, 0);
   const ownBase = CARDS.filter(c => c.v === 'base' && owned(c.k)).length;
 

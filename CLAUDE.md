@@ -37,7 +37,7 @@ Funzioni di Neon dichiarate sull'App Store: scanner con fotocamera che riconosce
 - `.github/workflows/riftbinder.yml` gira a ogni push su `main`, ogni notte alle 21:41 UTC e a mano (workflow_dispatch). Fa tre cose:
   1. esegue `node update.mjs`: al push solo se `data/cards.json` non esiste, altrimenti sempre;
   2. fa il commit della cartella `data/`;
-  3. pubblica tutto il repository su Pages.
+  3. pubblica tutto il repository su Pages, in un job `deploy` separato (nello stesso job GitHub a volte non trovava il pacchetto).
 - Un push fatto dal workflow non fa ripartire il workflow, quindi non ci sono cicli.
 - **Ogni push su `main` pubblica il sito in 2-3 minuti.** Controlla sempre che l'esecuzione in Actions finisca con la spunta verde.
 
@@ -49,6 +49,7 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 |---|---|
 | `index.html` | Guscio: splash, 4 viste (`#v-home`, `#v-cards`, `#v-decks`, `#v-more`), `#stack` per le pagine, tab bar, `#sheets`, `#toast`, `#print` |
 | `app.css` | Tutto lo stile. Tema scuro unico. Token in `:root` (`--gold`, `--teal`, `--pan`…), safe area iOS |
+| `catalog.js` | Costruzione del catalogo (`RBCAT`): galleria Riot + Riftcodex, chiavi, nomi, varianti. Condiviso con `update.mjs` |
 | `core.js` | Utilità (`$`, `esc`, `norm`, `money`, `pl`), stato `S`, catalogo (`applyCatalog`, `trimCard`, `keyOf`), prezzi (`autoPrice`, `unitPrice`, `valOf`, `collectionValue`), immagini (`imgUrl`), `nav` (pagine impilate), `sheets` (fogli dal basso), `ask()`, `lineChart`, `shareOrDownload`, `overlays`, `bus` |
 | `cards.js` | Filtri (`F`, `filterCards`, `openFilters`), tessera (`tileHTML`), griglia incrementale (`mountGrid`), vista Carte, pagina set (`openSet`), scheda carta (`openCard`), storico (`loadHist`), artisti |
 | `home.js` | Vista Collezione: valore, grafico, set, carte migliori, in evidenza, movimenti 7 giorni, raccoglitori |
@@ -59,7 +60,6 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 | `sw.js` | Cache `rb-vN`. Guscio stale-while-revalidate, `data/` network-first, immagini e librerie cache-first. **Aumenta `V` (rb-v1 → rb-v2…) a ogni rilascio.** |
 | `update.mjs` | Aggiornamento notturno con Node 22 |
 | `manifest.webmanifest`, `icon-*.png` | Installazione PWA |
-| `riftbinder-workflow.txt` | Copia del workflow, era servita per crearlo a mano. Si può cancellare. |
 
 ## Dati
 
@@ -67,23 +67,27 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 
 | Chiave | Significato |
 |---|---|
-| `k` | chiave, es. `OGN-030`, `OGN-030a` (alt), `UNL-229*` (firmata), `VEN-R01` |
-| `rid` | `riftbound_id` |
-| `n`, `bn` | nome, nome base |
+| `k` | chiave, es. `OGN-030`, `OGN-030a` (alt), `UNL-229*` (firmata), `VEN-R01`, `RAD-SP4`, `UNL-T04`; promo con numero di un altro set: `OPP-001-OGN`, Metal `OPP-017-OGSm` |
+| `rid` | `riftbound_id` (le firmate `-star-` diventano `*`) |
+| `n`, `bn` | nome "Campione, Titolo" (come galleria Riot, TCGplayer, Cardmarket), nome base senza note tra parentesi |
 | `s`, `no` | set, numero |
-| `t`, `st` | tipo, supertipo |
+| `t`, `st` | tipo, supertipo (Champion, Signature, Token, Basic) |
 | `r` | rarità |
 | `d[]` | domini |
 | `e`, `m`, `p` | costo energia, potenza, forza |
-| `tx`, `fl` | testo, testo di colore |
+| `tx`, `fl` | testo (con a capo; `[4]` energia, `⚔` potenza, `⟳` esaurisci), testo di colore |
 | `a` | artista |
 | `tg[]` | tag |
 | `img`, `o` | immagine, orientamento |
-| `v` | versione: base, alt, over, sig, show, token, rune |
+| `v` | versione: base, alt, over, sig, show (anche le SP), metal, token, rune |
 | `tp` | id prodotto TCGplayer |
 
-- `keyOf()` e `trimCard()` sono **identici** in `core.js` e `update.mjs`: se ne modifichi uno, modifica anche l'altro.
-- La fonte è l'API **Riftcodex** (`https://api.riftcodex.com`, `/cards` e `/sets`, `size` massimo 100). Se manca `data/cards.json`, l'app la interroga direttamente: il CORS di Riftcodex non è verificato.
+- Il codice che costruisce il catalogo è **uno solo**: `catalog.js` (`RBCAT`), caricato dall'app e importato da `update.mjs`.
+- **Fonte principale: galleria ufficiale Riot** `content.publishing.riotgames.com/.../list/riftbound_gallery_cards?locale=en_US&from=0&limit=2000` (CORS aperto). Va chiesta **in blocco unico**: a pagine da 200 ripete e salta carte. Ha `cardType.superType` (Champion/Signature/Token), `subtitle`, tag. Le Leggende hanno come nome il titolo: il campione si prende dai tag.
+- **Riftcodex** (`api.riftcodex.com`) serve per i set promo (OPP, PR, JDG), il testo di colore e gli id TCGplayer. **Non è aggiornato dal 21/07/2026**: niente Radiance, e su Vendetta ha 131 carte doppie (anteprima + definitiva: si tiene la più recente). Da GitHub Actions risponde 403.
+- TCGplayer (TCGCSV) collega anche le carte per numero stampato (`RAD|061a/167`).
+- Cardmarket: le espansioni principali si riconoscono dai prodotti sigillati (`products_nonsingles_22.json`, es. "Radiance Booster Box"); gioco Riftbound = 22. Le versioni dello stesso nome si accoppiano in ordine di `idProduct`.
+- Se una fonte non risponde, `update.mjs` riusa il `data/cards.json` precedente.
 - Le immagini arrivano da `cmsassets.rgpub.io`, che accetta le trasformazioni Sanity (`&w=300&fm=webp&q=78`). Si caricano come `<img>` senza CORS.
 
 **Prezzi** (`data/prices.json`): `{updated, usdEur, cmGame, cards:{k:{tm:[n,f], tl:[n,f], cm:[n,f], cl:[n,f], cmid, d1, d7}}, sealed:[{id,n,img,g,tm,tl}]}`.
@@ -95,13 +99,7 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 
 **Storico** (`data/h/<SET>.json`): `{dates:[...], s:{k:{cm,cmf,tm,tmf:[centesimi|null]}}}`, ultimi 180 giorni.
 
-**Cardmarket: da verificare per primo.**
-
-- `update.mjs` cerca il listino pubblico in `downloads.s3.cardmarket.com/productCatalog/productList/products_singles_<id>.json` e `priceGuide/price_guide_<id>.json`, provando gli id di gioco finché trova le espansioni Riftbound. Gli id delle espansioni vengono da `cardmarket_id` dei set Riftcodex.
-- Abbina le carte per espansione + nome base; le versioni le abbina in ordine di `idProduct`.
-- URL e campi (`trend`, `low`, `trend-holo`/`trend-foil`) **non sono mai stati verificati con dati reali**.
-- Guarda il log dell'ultima esecuzione in Actions: la riga `Cardmarket: gioco X, N carte abbinate` oppure `Cardmarket non disponibile: ...`.
-- Le preferenze dell'utente indicano **Cardmarket in EUR come riferimento**, quindi farlo funzionare è importante.
+**Verifica del 07/12/2026** (eseguito `update.mjs` in locale): 1.557 carte in 9 set; prezzi TCGplayer per 1.528 carte, Cardmarket per 1.446; 27 carte senza prezzo (25 promo Metal). Confronto Cardmarket/TCGplayer sulle 422 carte sopra 2 €: 349 entro un fattore 2, 407 entro un fattore 3.
 
 ## Stato salvato sul dispositivo
 
@@ -137,10 +135,9 @@ Verifica queste regole sulle regole ufficiali aggiornate prima di cambiarle.
 2. **Controlla i dati veri** sul sito pubblicato:
    - immagini presenti;
    - prezzi presenti;
-   - log di Cardmarket;
-   - la riconoscibilità della Leggenda del campione: i tag reali di Riftcodex, es. una Leggenda con tag `["Vi"]`;
-   - i nomi "Nome - Titolo";
-   - i tipi `Signature` e `Token` effettivi.
+   - log di Cardmarket e di "Galleria Riot" in Actions (da GitHub la galleria potrebbe essere bloccata come Riftcodex).
+
+   Catalogo, nomi, tipi, tag e prezzi sono già stati verificati il 07/12/2026 (vedi Dati).
 
    Fino a oggi l'app è stata provata solo con dati finti, in un browser con le dimensioni di un iPhone.
 3. **Scanner come Neon 3.0** (riconoscimento dall'artwork invece che dal testo). Serve leggere i pixel delle immagini delle carte: verifica se `cmsassets.rgpub.io` manda gli header CORS. Se sì, si può fare una hash percettiva dell'area dell'illustrazione, calcolata nel workflow e salvata in `data/`, da confrontare col fotogramma. Se no, si tiene l'OCR attuale e si migliora la lettura del codice in basso a sinistra (es. `UNL • 121/219`).
