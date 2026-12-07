@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0a0f1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Riftbinder">
+<title>Riftbinder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="splash" class="splash" role="status">
+ <div class="splash-in">
+  <img src="icon-192.png" alt="" width="96" height="96">
+  <h1>Riftbinder</h1>
+  <p id="splashMsg">Apro il raccoglitore…</p>
+  <div class="bar-l"><i id="splashBar"></i></div>
+ </div>
+</div>
+
+<main id="app" class="app" hidden>
+ <section class="view" id="v-home" data-tab="home"></section>
+ <section class="view" id="v-cards" data-tab="cards" hidden></section>
+ <section class="view" id="v-decks" data-tab="decks" hidden></section>
+ <section class="view" id="v-more" data-tab="more" hidden></section>
+ <div id="stack"></div>
+</main>
+
+<nav class="tabbar" id="tabbar" hidden aria-label="Sezioni">
+ <button data-tab="home" aria-current="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h4A1.5 1.5 0 0 1 11 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 4 18.5zM13 5.5A1.5 1.5 0 0 1 14.5 4h4A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>Collezione</span></button>
+ <button data-tab="cards"><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4 4a1 1 0 0 1-1.4 1.4l-4-4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg><span>Carte</span></button>
+ <button data-tab="scan" class="scanbtn" aria-label="Scansiona"><span class="scan-o"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span>Scansiona</span></button>
+ <button data-tab="decks"><svg viewBox="0 0 24 24"><path d="M8 3h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-4 4a1 1 0 0 1 1 1v11a2 2 0 0 0 2 2h8a1 1 0 1 1 0 2H7a4 4 0 0 1-4-4V8a1 1 0 0 1 1-1z"/></svg><span>Mazzi</span></button>
+ <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg><span>Altro</span><b class="dot" id="moreDot" hidden></b></button>
+</nav>
+
+<div id="sheets"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="print" class="print-area" aria-hidden="true"></div>
+
+<script src="core.js"></script>
+<script src="cards.js"></script>
+<script src="home.js"></script>
+<script src="decks.js"></script>
+<script src="scan.js"></script>
+<script src="more.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

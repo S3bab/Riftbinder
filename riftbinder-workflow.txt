@@ -1,0 +1,41 @@
+name: Riftbinder
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: riftbinder
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Aggiorna carte e prezzi
+        if: github.event_name != 'push' || hashFiles('data/cards.json') == ''
+        run: node update.mjs
+        continue-on-error: true
+      - name: Salva i dati nel repository
+        run: |
+          git config user.name "riftbinder-bot"
+          git config user.email "riftbinder-bot@users.noreply.github.com"
+          git add data || true
+          git diff --cached --quiet || (git commit -m "Dati del $(date -u +%F)" && git push)
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4

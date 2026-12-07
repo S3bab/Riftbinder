@@ -1,0 +1,43 @@
+RIFTBINDER — come metterla sul tuo iPhone
+Circa 10 minuti, gratis. Serve un account GitHub: ospita l'app e ogni notte aggiorna carte e prezzi.
+
+1. CREA IL PROGETTO
+   Vai su github.com e accedi (o registrati).
+   Tocca "+" in alto → "New repository".
+   Nome: riftbinder · Public · spunta "Add a README file" → "Create repository".
+
+2. ATTIVA LE PAGINE
+   Nel progetto: Settings → Pages → alla voce Source scegli "GitHub Actions".
+
+3. CARICA I FILE DELL'APP
+   Sull'iPhone apri lo zip nell'app File: si estrae da solo in una cartella.
+   Nel progetto: "Add file" → "Upload files" → seleziona TUTTI i file della cartella
+   (index.html, app.css, i file .js, le 3 icone, manifest.webmanifest, sw.js, update.mjs).
+   Tocca "Commit changes".
+   Da PC puoi trascinare tutta la cartella, compresa .github: in quel caso salta il punto 4.
+
+4. AGGIUNGI L'AGGIORNAMENTO AUTOMATICO
+   "Add file" → "Create new file".
+   Come nome scrivi esattamente:  .github/workflows/riftbinder.yml
+   Incolla tutto il testo del file riftbinder-workflow.txt → "Commit changes".
+
+5. ASPETTA IL PRIMO AGGIORNAMENTO
+   Scheda "Actions": dopo 2-4 minuti compare la spunta verde.
+   Il tuo indirizzo sarà:  https://TUO-NOME-GITHUB.github.io/riftbinder/
+
+6. INSTALLA SULL'IPHONE
+   Apri l'indirizzo in Safari → Condividi → "Aggiungi alla schermata Home".
+   Si apre a tutto schermo come un'app e funziona anche offline.
+
+7. PORTA LA TUA COLLEZIONE
+   Nella vecchia Riftbinder (quella su Claude): Backup → "Copia testo".
+   Nella nuova: Altro → Backup e CSV → "Incolla backup come testo".
+
+COSA SI AGGIORNA OGNI NOTTE (verso le 22:40, ora italiana)
+- Carte e immagini: da Riftcodex, il database aperto di Riftbound.
+- Prezzi: TCGplayer (via TCGCSV) e Cardmarket, quando il suo listino pubblico è raggiungibile.
+- Storico prezzi di 180 giorni, variazioni a 1 e 7 giorni, prodotti sigillati.
+Puoi lanciarlo a mano: Actions → Riftbinder → "Run workflow".
+
+Se un giorno qualcosa non va, l'app continua a funzionare con gli ultimi dati salvati.
+Riftbinder è un progetto personale non ufficiale. Riftbound e le immagini delle carte appartengono a Riot Games.
