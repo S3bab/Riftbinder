@@ -124,6 +124,10 @@ Tutti in radice. Sono script classici, non moduli: condividono lo scope globale 
 
 Verifica queste regole sulle regole ufficiali aggiornate prima di cambiarle.
 
+## Versione stabile
+
+- **Commit `57f234a` (07/12/2026)** è la versione stabile che piace all'utente. Se chiede di "tornare alla versione stabile": `git revert --no-edit 57f234a..HEAD` (tiene la storia), poi push su `main`. Non toccare `data/` se il workflow l'ha aggiornata dopo.
+
 ## Fatto
 
 - **Doppio tocco sulla tessera = +1 copia normale** (in `mountGrid`, `cards.js`): "+1" animato e vibrazione; il tocco singolo apre la scheda dopo 250 ms. Vale in tutte le griglie; nella scelta carte del mazzo aggiunge al mazzo. Disattivato nel profilo pubblico (`noDbl`). `touch-action: manipulation` sulle tessere.
