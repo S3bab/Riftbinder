@@ -135,6 +135,8 @@ Verifica queste regole sulle regole ufficiali aggiornate prima di cambiarle.
 - **Scheda carta**: copie Normale e Foil con − e + in cima, sopra l'immagine.
 - **Collezionatore e Da vendere** (raccoglitori automatici, `sellMap()` in `core.js`, pagine in `more.js`): per ogni nome (tutte le versioni e i set, normali + foil insieme) si tengono 4 copie, 2 per Leggende e Battlefield, 10 per i token, 12 per le rune (modificabili in Impostazioni, `settings.keep`). Le copie in più vanno "Da vendere": prima le foil, poi le più costose. Nella scheda carta la riga "Da vendere" permette di correggerle a mano; "Automatico" torna al calcolo. "Da vendere" si esporta in CSV.
 
+- **Tutte le carte** (`openAllCards()` in `cards.js`, voce in cima ai set della Collezione): tutte le 1.557 carte e versioni di tutti i set, divise **per colore** (6 domini + Incolore; le bicolori stanno in entrambi) o **per numero di collezione** (tutte le 001 insieme…, poi Rune R, Speciali SP, Token T). Scelta salvata in `settings.allBy`. Aggiungere una carta da qui riempie anche il suo set. `mountGrid` accetta `group` e `head` per le griglie a gruppi.
+
 ## Cose da fare, in ordine
 
 1. **Chiedi all'utente le altre differenze rispetto a Neon** e annotale qui in una lista "Richieste Neon". Esempi da chiedere: pressione lunga, scorrimento sulle tessere, cosa c'è nella tab bar, cosa mostra la home.

@@ -56,13 +56,33 @@ function tileHTML(c, o = {}) {
 
 /* griglia a blocchi: disegna 60 carte e poi le successive mentre si scorre */
 function mountGrid(box, list, o = {}) {
-  const per = 60; let shown = 0, io;
+  const per = 60; let shown = 0, io, gk;
   box.innerHTML = '';
-  const grid = document.createElement('div');
-  grid.className = 'grid'; grid.style.setProperty('--cols', o.cols || S.settings.cols || 3); grid._o = o;
+  const mk = () => { const g = document.createElement('div'); g.className = 'grid'; g.style.setProperty('--cols', o.cols || S.settings.cols || 3); g._o = o; return g; };
+  let grid = mk();
   box.appendChild(grid);
   const sent = document.createElement('div'); sent.className = 'sentinel'; box.appendChild(sent);
-  const more = () => { const nx = list.slice(shown, shown + per); grid.insertAdjacentHTML('beforeend', nx.map(c => tileHTML(c, o)).join('')); shown += nx.length; if (shown >= list.length) { sent.remove(); io && io.disconnect(); } };
+  /* con o.group (carta → chiave del gruppo) e o.head (chiave → HTML del titolo) la griglia è divisa in gruppi;
+     la lista arriva già ordinata per gruppo, con .gk se una carta compare in più gruppi */
+  const more = () => {
+    const nx = list.slice(shown, shown + per);
+    if (!o.group) grid.insertAdjacentHTML('beforeend', nx.map(c => tileHTML(c, o)).join(''));
+    else {
+      let buf = '';
+      const flush = () => { if (buf) grid.insertAdjacentHTML('beforeend', buf); buf = ''; };
+      for (const c of nx) {
+        const g = c.gk != null ? c.gk : o.group(c);
+        if (g !== gk) {
+          flush(); gk = g;
+          if (grid.children.length || shown) { grid = mk(); box.insertBefore(grid, sent); }
+          grid.insertAdjacentHTML('beforebegin', o.head(g));
+        }
+        buf += tileHTML(c.c || c, o);
+      }
+      flush();
+    }
+    shown += nx.length; if (shown >= list.length) { sent.remove(); io && io.disconnect(); }
+  };
   more();
   if (shown < list.length) { io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: '900px' }); io.observe(sent); }
   if (!list.length) grid.outerHTML = `<div class="empty"><b>Nessuna carta</b>${o.empty || 'Cambia la ricerca o i filtri.'}</div>`;
@@ -70,13 +90,13 @@ function mountGrid(box, list, o = {}) {
   const step = (k, d) => {
     const qty = () => o.deck ? deckQty(o.deck, k) : owned(k), was = qty();
     if (o.onStep) o.onStep(k, d); else if (o.deck) deckAdd(o.deck, k, d); else addCopies(k, d, false);
-    const t = box.querySelector(`.tile[data-k="${CSS.escape(k)}"]`);
-    if (t && BY[k]) t.outerHTML = tileHTML(BY[k], o);
+    if (BY[k]) box.querySelectorAll(`.tile[data-k="${CSS.escape(k)}"]`).forEach(t => { t.outerHTML = tileHTML(BY[k], o); });
+    if (o.after) o.after(k);
     return qty() - was;
   };
-  const plusOne = k => {
+  const plusOne = (k, ix) => {
     if (step(k, 1) <= 0) return;
-    const im = box.querySelector(`.tile[data-k="${CSS.escape(k)}"] .im`);
+    const im = box.querySelectorAll(`.tile[data-k="${CSS.escape(k)}"] .im`)[ix || 0];
     if (im) { const b = document.createElement('span'); b.className = 'plus1'; b.textContent = '+1'; b.onanimationend = () => b.remove(); im.appendChild(b); }
     try { navigator.vibrate && navigator.vibrate(15); } catch (err) {}
   };
@@ -87,13 +107,13 @@ function mountGrid(box, list, o = {}) {
     if (inc || dec) { step((inc || dec).dataset.inc || (inc || dec).dataset.dec, inc ? 1 : -1); return; }
     const op = e.target.closest('[data-open]'); if (!op) return;
     const k = op.dataset.open;
-    const open = () => { if (o.onTap) o.onTap(k); else openCard(k, { list: list.map(c => c.k), deck: o.deck }); };
+    const open = () => { if (o.onTap) o.onTap(k); else openCard(k, { list: [...new Set(list.map(c => (c.c || c).k))], deck: o.deck }); };
     if (o.noDbl) { open(); return; }
     clearTimeout(tapT);
-    if (tapK === k) { tapK = null; plusOne(k); return; }
+    if (tapK === k) { tapK = null; plusOne(k, [...box.querySelectorAll(`.tile[data-k="${CSS.escape(k)}"] .im`)].indexOf(op)); return; }
     tapK = k; tapT = setTimeout(() => { tapK = null; open(); }, 250);
   };
-  return { update(k) { const t = box.querySelector(`.tile[data-k="${CSS.escape(k)}"]`); if (t && BY[k]) t.outerHTML = tileHTML(BY[k], o); } };
+  return { update(k) { if (BY[k]) box.querySelectorAll(`.tile[data-k="${CSS.escape(k)}"]`).forEach(t => { t.outerHTML = tileHTML(BY[k], o); }); } };
 }
 
 /* ---------- vista Carte ---------- */
@@ -175,6 +195,62 @@ function openSet(id) {
     mountGrid($('#sGrid', el), l, { collect: S.settings.collect, dimMissing: true });
     el.onclick = e => {
       const m = e.target.closest('[data-m]'); if (m) { master = m.dataset.m === '1'; pg.render(); return; }
+      const sh = e.target.closest('[data-sh]'); if (sh) { f.show = sh.dataset.sh; pg.render(); return; }
+      if (e.target.closest('[data-f]')) openFilters(f, () => pg.render(), {});
+    };
+  });
+}
+
+/* ---------- tutte le carte di tutti i set, divise per colore o per numero ---------- */
+/* parte numerica del codice senza lettere finali: OGN-030a → 030, VEN-R01a → R01, UNL-229* → 229 */
+const numKey = c => (c.k.slice(c.s.length + 1).split('-')[0] || String(c.no).padStart(3, '0')).replace(/~\d+$/, '').replace(/[a-z*]+$/, '');
+const NUM_PRE = { '': 0, R: 1, SP: 2, T: 3 }, NUM_IT = { R: 'Rune', SP: 'Speciali', T: 'Token' };
+const numOrd = g => { const m = /^([A-Z]*)(\d+)$/.exec(g) || ['', 'Z', '0']; return (NUM_PRE[m[1]] ?? 4) * 10000 + +m[2]; };
+function openAllCards() {
+  const f = DEF_F();
+  nav.push((el, pg) => {
+    const by = S.settings.allBy === 'num' ? 'num' : 'dom';
+    const all = CARDS;
+    /* una voce per gruppo: le bicolori compaiono in entrambi i colori */
+    const doms = c => c.d && c.d.length ? c.d : ['Colorless'];
+    const ord = [...DOMS, 'Colorless'];
+    const gOrd = g => by === 'dom' ? ord.indexOf(g) : numOrd(g);
+    const items = [];
+    filterCards(f, all).forEach(c => { if (by === 'dom') doms(c).forEach(d => items.push({ c, gk: d })); else items.push({ c, gk: numKey(c) }); });
+    items.sort((a, b) => gOrd(a.gk) - gOrd(b.gk));
+    /* conteggi di ogni gruppo su tutte le carte, non solo su quelle filtrate */
+    const groups = {};
+    all.forEach(c => (by === 'dom' ? doms(c) : [numKey(c)]).forEach(g => { (groups[g] = groups[g] || []).push(c.k); }));
+    const gStat = g => { const l = groups[g] || []; return `${l.filter(k => owned(k)).length}/${l.length}`; };
+    const label = g => {
+      if (by === 'dom') return `<i class="dd" style="background:${DCOL[g] || '#888'}"></i>${esc(g === 'Colorless' ? 'Incolore' : g)}`;
+      const m = /^([A-Z]+)(\d+)$/.exec(g);
+      return m ? `${esc(NUM_IT[m[1]] || m[1])} · ${esc(m[1] + m[2])}` : `N. ${esc(g)}`;
+    };
+    const head = g => `<div class="gsec" data-gk="${esc(g)}"><h3>${label(g)}</h3><span class="num">${gStat(g)}</span></div>`;
+    el.innerHTML = navBar('', `<button class="ib" data-f aria-label="Filtri">${ICON.filter}${activeFilters(f) ? `<span class="badge">${activeFilters(f)}</span>` : ''}</button>`) +
+      `<h1 class="ptitle serif" style="color:var(--gold2)">Tutte le carte</h1>
+      <p class="psub" id="aSub"></p>
+      <div class="meter" style="--sc:var(--gold);margin:-6px 0 14px"><i id="aBar"></i></div>
+      <div class="seg" style="margin-bottom:12px"><button data-by="dom" aria-pressed="${by === 'dom'}">Per colore</button><button data-by="num" aria-pressed="${by === 'num'}">Per numero</button></div>
+      <div class="chips"><button class="chip" data-sh="all" aria-pressed="${f.show === 'all'}">Tutte</button><button class="chip" data-sh="miss" aria-pressed="${f.show === 'miss'}">Mancanti</button><button class="chip" data-sh="own" aria-pressed="${f.show === 'own'}">Possedute</button></div>
+      <p class="count">${pl(new Set(items.map(x => x.c.k)).size, 'carta', 'carte')} in ${pl(new Set(items.map(x => x.gk)).size, 'gruppo', 'gruppi')}${by === 'dom' ? ' · le bicolori sono in entrambi i colori' : ''}</p>
+      <div id="aGrid"></div>`;
+    /* conteggi aggiornati sul posto, senza ridisegnare la griglia */
+    const counts = () => {
+      const h = all.filter(c => owned(c.k)).length, v = all.reduce((a, c) => a + valOf(c.k), 0);
+      $('#aSub', el).innerHTML = `<b class="num" style="color:var(--ink)">${h}/${all.length}</b> · ${int(all.length - h)} mancanti · ${money(v)} posseduti · ${SETS.length} set`;
+      $('#aBar', el).style.width = (all.length ? h / all.length * 100 : 0) + '%';
+    };
+    counts();
+    mountGrid($('#aGrid', el), items, { collect: S.settings.collect, dimMissing: true, group: x => x.gk, head });
+    pg.counts = () => {
+      counts();
+      $$('.gsec', el).forEach(h => { $('.num', h).textContent = gStat(h.dataset.gk); });
+    };
+    if (!pg.sub) { pg.sub = true; pg.off.push(bus.on('col', () => { if (pg.el.isConnected && pg.counts) pg.counts(); })); }
+    el.onclick = e => {
+      const b = e.target.closest('[data-by]'); if (b) { S.settings.allBy = b.dataset.by; save(); pg.render(); el.scrollTop = 0; return; }
       const sh = e.target.closest('[data-sh]'); if (sh) { f.show = sh.dataset.sh; pg.render(); return; }
       if (e.target.closest('[data-f]')) openFilters(f, () => pg.render(), {});
     };

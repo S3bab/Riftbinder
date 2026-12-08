@@ -213,6 +213,11 @@ label.l{display:grid;gap:6px;font-weight:600;font-size:14px;color:var(--mut)}
 .meter{height:6px;background:var(--pan3);border-radius:4px;overflow:hidden;margin-top:6px}
 .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--sc,var(--gold)),var(--gold2))}
 .setrow .pc{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.setrow.all .sbadge{font-size:10px;letter-spacing:.04em}
+.gsec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.gsec h3{font-size:16px;color:var(--gold2);display:flex;align-items:center;gap:8px}
+.gsec .dd{width:12px;height:12px;border-radius:50%;display:inline-block}
+.gsec .num{font-size:13px;color:var(--mut)}
 .hscroll{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scroll-snap-type:x mandatory;scrollbar-width:none}
 .hscroll::-webkit-scrollbar{display:none}
 .hscroll .tile{flex:none;width:112px;scroll-snap-align:start}

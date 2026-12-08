@@ -28,7 +28,10 @@ VIEWS.home = () => {
    </div>
 
    <div class="sec"><h2>Set</h2><span class="mut">${setsDone.length} iniziati su ${SETS.length}</span></div>
-   <div class="setrows">${SETS.slice().reverse().map(s => {
+   <div class="setrows">${(() => {
+     const have = CARDS.filter(c => owned(c.k)).length, p = CARDS.length ? have / CARDS.length * 100 : 0;
+     return `<button class="setrow all" data-all style="--sc:var(--gold)"><span class="sbadge">TUTTE</span><span><h3>Tutte le carte</h3><span class="sm"><span class="num">${have}/${CARDS.length} · per colore o per numero</span></span><span class="meter"><i style="width:${p}%"></i></span></span><span class="pc">${Math.floor(p)}%</span></button>`;
+   })()}${SETS.slice().reverse().map(s => {
      const base = CARDS.filter(c => c.s === s.id && c.v === 'base'), have = base.filter(c => owned(c.k)).length;
      const val = CARDS.reduce((a, c) => a + (c.s === s.id ? valOf(c.k) : 0), 0), p = base.length ? have / base.length * 100 : 0;
      return `<button class="setrow" data-set="${esc(s.id)}" style="--sc:${s.c}"><span class="sbadge">${esc(s.id)}</span><span><h3>${esc(s.name)}</h3><span class="sm"><span class="num">${have}/${base.length} · ${money(val)}</span></span><span class="meter"><i style="width:${p}%"></i></span></span><span class="pc">${Math.floor(p)}%</span></button>`;
@@ -51,6 +54,7 @@ VIEWS.home = () => {
 
   v.onclick = e => {
     const t = e.target;
+    if (t.closest('[data-all]')) { openAllCards(); return; }
     const s = t.closest('[data-set]'); if (s) { openSet(s.dataset.set); return; }
     const op = t.closest('[data-open]'); if (op) { openCard(op.dataset.open, { list: [] }); return; }
     const mv = t.closest('[data-mv]'); if (mv) { $$('#mvSeg button', v).forEach(x => x.setAttribute('aria-pressed', x === mv)); $('#mvList', v).innerHTML = (mv.dataset.mv === 'up' ? up : dn).map(moverRow).join('') || '<div class="li mut">Nessuna carta</div>'; return; }
